@@ -68,6 +68,7 @@ textarea{min-height:90px;resize:vertical}
 .chips button{flex:none;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:17px}
 .chips button.on{border:2px solid var(--paint);color:var(--paintink)}
 .chips button.vide{color:var(--mute);font-weight:500}
+.chips button .ini{display:block;font-size:10.5px;font-weight:600;line-height:1;color:var(--mute)}
 .mode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .mode button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .mode button.on{background:var(--forestbg);color:#fff;border-color:var(--forestbg)}
@@ -137,17 +138,18 @@ tfoot td{font-weight:800}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js"></script>
-<script src="modele.js"></script>
-<script src="core.js"></script>
-<script src="config.js"></script>
+<script src="lib/jszip.js?v=1.2.0"></script>
+<script src="modele.js?v=1.2.0"></script>
+<script src="core.js?v=1.2.0"></script>
+<script src="config.js?v=1.2.0"></script>
 <script>
 {
-const VERSION = '1.1.2';
+const VERSION = '1.2.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
 const fmtF = (v, d = 1) => (v === null || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const initiales = n => String(n || '?').split(/[\s.]+/).filter(Boolean).map(x => x[0].toUpperCase()).join('').slice(0, 3);
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const { ESS, ESS_NOM, CL } = CP;
 
@@ -177,7 +179,7 @@ const DB = (() => {
 })();
 
 /* ---------- État ---------- */
-const S = { vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '' };
+const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '' };
 const saveTimers = {};
 function sauver(store, obj) {
   obj.modifie = Date.now();
@@ -201,12 +203,12 @@ function confirmer(titre, texte, ok = 'Confirmer', danger = true) {
   });
 }
 const loaded = {};
-function chargerScript(src) { return loaded[src] ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Impossible de charger ' + src)); document.head.appendChild(s); }); }
+function chargerScript(src) { return loaded[src] ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = src + '?v=' + VERSION; s.onload = res; s.onerror = () => rej(new Error('Impossible de charger ' + src)); document.head.appendChild(s); }); }
 let pdfjs = null;
 async function chargerPdfjs() {
   if (pdfjs) return pdfjs;
-  pdfjs = await import('./lib/pdf.js');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.js', location.href).href;
+  pdfjs = await import('./lib/pdf.js?v=' + VERSION);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.js?v=' + VERSION, location.href).href;
   return pdfjs;
 }
 let downloadsCap = null;
@@ -230,6 +232,13 @@ function choisirFichier(accept) {
 const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const blobToB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
 
+function bandeauMaj() {
+  if ($('#maj')) return;
+  const d = document.createElement('div'); d.id = 'maj'; d.className = 'toast'; d.style.bottom = 'calc(160px + env(safe-area-inset-bottom))';
+  d.innerHTML = 'Nouvelle version prête. <button class="btn paint" style="margin-left:8px;min-height:36px">Recharger</button>';
+  d.querySelector('button').onclick = () => setTimeout(() => location.reload(), 400); // laisse finir les enregistrements en cours
+  $('#layer').appendChild(d);
+}
 /* ---------- Barre du haut ---------- */
 function barre(titre, sous, retour, extra = '') {
   $('#top').innerHTML = `${retour ? `<button data-act="retour" aria-label="Retour">&#8592;</button>` : ''}<h1>${esc(titre)}${sous ? `<span class="sub">${esc(sous)}</span>` : ''}</h1>${extra}`;
@@ -245,6 +254,9 @@ function vueAccueil() {
     <button class="tile" data-act="go" data-v="fiches"><b>Fiches relascopiques</b><span class="muted small">Tour relascopique, moyennes, martelage, export Excel</span><div class="n">${S.fiches.length}</div>${icoFiche}</button>
     <button class="tile" data-act="go" data-v="cloisos"><b>Cloisos</b><span class="muted small">Couche Relevé → cloisos redressés sur le plan</span><div class="n">${S.cloisos.length}</div>${icoCloiso}</button>
   </div>
+  <h3>Ton nom</h3>
+  <div class="card"><p class="small muted" style="margin-top:0">Affiché sur les placettes que tu fais, pour savoir qui a fait quoi quand vous fusionnez vos fiches.</p>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" id="profilNom" value="${esc(S.profil)}" placeholder="ex. Loïk R." autocomplete="name" style="flex:1"><button class="btn pri" data-act="profil" style="flex:none">Enregistrer</button></div></div>
   <h3>Compte et synchro</h3>
   <div class="card" id="compte">${Sync.carteHTML()}</div>
   <h3>Sauvegarde fichier</h3>
@@ -261,7 +273,7 @@ function vueFiches() {
   barre('Fiches relascopiques', S.fiches.length + ' fiche' + (S.fiches.length > 1 ? 's' : ''), true);
   const q = S.recherche.trim().toLowerCase();
   const fs = S.fiches.filter(f => !q || (f.foret + ' ' + f.parcelle).toLowerCase().includes(q)).sort(CP.comparerFiches);
-  let html = `<input type="text" id="rech" placeholder="Chercher une forêt ou une parcelle" value="${esc(S.recherche)}" aria-label="Chercher">`;
+  let html = `<div class="row" style="flex-wrap:nowrap"><input type="text" id="rech" placeholder="Chercher une forêt ou une parcelle" value="${esc(S.recherche)}" aria-label="Chercher" style="flex:1"><button class="btn" data-act="recevoir" style="flex:none">Recevoir</button></div>`;
   if (!S.fiches.length) html += `<div class="empty"><svg viewBox="0 0 120 80"><g stroke="var(--line)" stroke-width="6" stroke-linecap="round"><path d="M10 60 L110 30"/><path d="M10 40 L80 19"/></g><circle cx="60" cy="45" r="8" fill="var(--paint)"/></svg>Aucune fiche pour l'instant.<br>Touchez <b>+</b> pour créer une fiche à partir du modèle Diag_G.</div>`;
   let grp = null; html += '<div class="list">';
   fs.forEach(f => {
@@ -300,12 +312,15 @@ function panelPlacettes(el) {
   const f = S.fiche; if (S.pIdx >= f.placettes.length) S.pIdx = f.placettes.length - 1;
   const p = f.placettes[S.pIdx]; const st = CP.statsPlacette(p);
   const saisie = S.mode === 'clavier';
+  const plusieurs = new Set(f.placettes.map(q => q.auteur || '')).size > 1;
   const cell = (v, data) => saisie
     ? `<input class="cell" type="number" inputmode="decimal" step="0.5" min="0" ${data} value="${v ?? ''}" aria-label="valeur">`
     : `<button class="cell ${v ? '' : 'z'}" ${data}>${v === null || v === undefined ? '·' : fmt(v)}</button>`;
   el.innerHTML = `
-  <div class="chips">${f.placettes.map((q, i) => `<button class="${i === S.pIdx ? 'on' : ''} ${CP.placetteUtilisee(q) ? '' : 'vide'}" data-act="placette" data-i="${i}" aria-label="Placette ${i + 1}">${i + 1}</button>`).join('')}
+  <div class="chips">${f.placettes.map((q, i) => `<button class="${i === S.pIdx ? 'on' : ''} ${CP.placetteUtilisee(q) ? '' : 'vide'}" data-act="placette" data-i="${i}" aria-label="Placette ${i + 1}${q.auteur ? ', ' + esc(q.auteur) : ''}">${i + 1}${plusieurs ? `<small class="ini">${esc(initiales(q.auteur))}</small>` : ''}</button>`).join('')}
   ${f.placettes.length < CP.MAX_PLACETTES ? `<button data-act="ajoutPlacette" aria-label="Ajouter une placette">+</button>` : ''}</div>
+  ${p.auteur ? `<p class="small muted" style="margin:0 0 8px">Placette ${S.pIdx + 1} · faite par <b>${esc(p.auteur)}</b></p>` : ''}
+  ${f.placettes.length > CP.MAX_PLACETTES ? `<p class="small" style="color:var(--danger);margin:0 0 8px">${f.placettes.length} placettes : le modèle Excel n'en contient que ${CP.MAX_PLACETTES}, l'export ne prendra que les ${CP.MAX_PLACETTES} premières. Les moyennes de l'appli, elles, comptent tout.</p>` : ''}
   <div class="mode" role="group" aria-label="Mode de saisie">
     ${[['+1', '+1'], ['+0.5', '+½'], ['-1', '−1'], ['clavier', 'Clavier']].map(([k, t]) => `<button class="${S.mode === k ? 'on' : ''} ${k === '-1' ? 'moins' : ''}" data-act="mode" data-v="${k}">${t}</button>`).join('')}
   </div>
@@ -324,6 +339,7 @@ function panelPlacettes(el) {
   if (saisie) el.querySelectorAll('input.cell').forEach(i => i.addEventListener('input', () => {
     const v = i.value === '' ? null : Math.max(0, Number(i.value));
     if (i.dataset.e === 'taillis') p.taillis = v; else p.g[i.dataset.e][+i.dataset.i] = v;
+    p.modifie = Date.now(); if (!p.auteur) p.auteur = S.profil;
     sauver('fiches', f); majTotauxPlacette();
   }));
 }
@@ -339,6 +355,7 @@ function tapCell(btn) {
   let v = Math.max(0, (cur || 0) + d);
   if (d < 0 && !cur) v = null;
   if (e === 'taillis') p.taillis = v; else p.g[e][i] = v;
+  p.modifie = Date.now(); if (!p.auteur) p.auteur = S.profil;
   btn.textContent = v === null ? '·' : fmt(v); btn.classList.toggle('z', !v);
   btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash');
   try { navigator.vibrate && navigator.vibrate(12); } catch (x) {}
@@ -371,6 +388,7 @@ function panelSynthese(el) {
     <div class="stat"><span>G taillis moyenne</span><b>${fmtF(st.taillis)}</b></div>
     <div class="stat"><span>G totale</span><b>${fmtF(st.gt)} <small>m²/ha</small></b></div>
   </div>
+  ${CP.resumeAuteurs(S.fiche) ? `<p class="small" style="margin:0 0 4px">Placettes : ${esc(CP.resumeAuteurs(S.fiche))}</p>` : ''}
   <p class="small muted">${st.n} placette${st.n > 1 ? 's' : ''} · G futaie min ${fmt(st.gfMinMax[0])} / max ${fmt(st.gfMinMax[1])} · taillis min ${fmt(st.tlMinMax[0])} / max ${fmt(st.tlMinMax[1])}</p>
   <div class="card scroll"><table><thead><tr><th>Moyennes m²/ha</th>${CL.map(c => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead>
   <tbody>${ESS.map(e => `<tr><td>${e} <span class="muted small nom">${ESS_NOM[e]}</span></td>${st.moy[e].map(v => `<td>${fmtF(v)}</td>`).join('')}<td><b>${fmtF(st.totEss[e])}</b></td></tr>`).join('')}</tbody>
@@ -417,15 +435,57 @@ async function exportExcel() {
 function menuFiche() {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Fiche parcelle ${esc(S.fiche.parcelle || '?')}</h3><div class="list">
-  <button class="btn" data-m="exportExcel">Exporter en Excel</button><button class="btn" data-m="dupliquer">Dupliquer (nouvelle parcelle, même forêt)</button><button class="btn danger" data-m="supprimer">Supprimer la fiche</button><button class="btn" data-m="">Fermer</button></div></div>`;
+  <button class="btn" data-m="exportExcel">Exporter en Excel</button><button class="btn pri" data-m="envoyer">Envoyer à un collègue</button><button class="btn" data-m="dupliquer">Dupliquer (nouvelle parcelle, même forêt)</button><button class="btn danger" data-m="supprimer">Supprimer la fiche</button><button class="btn" data-m="">Fermer</button></div></div>`;
   m.addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
     if (a === 'exportExcel') exportExcel();
-    if (a === 'dupliquer') { const n = CP.nouvelleFiche(); n.foret = S.fiche.foret; S.fiches.push(n); await DB.put('fiches', n); S.fiche = n; S.onglet = 'placettes'; S.pIdx = 0; vueFiche(); toast('Nouvelle fiche créée dans ' + n.foret); }
+    if (a === 'envoyer') envoyerFiche(S.fiche);
+    if (a === 'dupliquer') { const n = CP.nouvelleFiche(); n.placettes[0].auteur = S.profil; n.foret = S.fiche.foret; S.fiches.push(n); await DB.put('fiches', n); S.fiche = n; S.onglet = 'placettes'; S.pIdx = 0; vueFiche(); toast('Nouvelle fiche créée dans ' + n.foret); }
     if (a === 'supprimer' && await confirmer('Supprimer cette fiche ?', 'La fiche de la parcelle ' + (S.fiche.parcelle || '?') + ' sera effacée de cet appareil.', 'Supprimer')) {
       await supprimer('fiches', S.fiche.id); S.fiches = S.fiches.filter(x => x.id !== S.fiche.id); S.fiche = null; go('fiches');
     }
   });
+  $('#layer').appendChild(m);
+}
+
+/* ================= PARTAGE ENTRE COLLÈGUES ================= */
+async function envoyerFiche(f) {
+  if (!S.profil) { toast('Indique d\'abord ton nom sur l\'accueil (il s\'affichera sur tes placettes).'); return; }
+  const s = x => String(x || '').replace(/[\\/:*?"<>|\s]+/g, '-');
+  const nom = `Fiche_${s(f.foret)}_${s(f.parcelle)}_${s(S.profil)}`.replace(/-+/g, '-').replace(/[-.]+$/, '') + '.json';
+  const data = JSON.stringify({ app: 'centre-pro', type: 'fiches', version: VERSION, de: S.profil, date: new Date().toISOString(), fiches: [nettoyer(f)] });
+  try {
+    const file = new File([data], nom, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Fiche parcelle ' + (f.parcelle || '') }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  await telecharger(nom, data, 'application/json');
+  toast('Fichier enregistré : envoie-le à ton collègue (mail, Teams, WhatsApp…).');
+}
+async function recevoirFiches() {
+  const file = await choisirFichier('.json,application/json'); if (!file) return;
+  let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible.'); }
+  if (d.app !== 'centre-pro' || !Array.isArray(d.fiches)) return toast(d.app === 'centre-pro' ? 'C\'est une sauvegarde complète : importe-la depuis l\'accueil.' : 'Ce fichier ne vient pas de Centre Pro.');
+  let bilan = [];
+  for (const recu of d.fiches) {
+    CP.migrerFiche(recu, d.de || '');
+    let cible = S.fiches.find(x => x.id === recu.id) || S.fiches.find(x => CP.cleFiche(x) === CP.cleFiche(recu));
+    if (!cible) {
+      const proche = S.fiches.find(x => CP.memeParcelleAnnee(x, recu));
+      if (proche && await confirmer('Même parcelle ?', `${d.de || 'Ton collègue'} a noté la forêt « ${recu.foret} », tu as « ${proche.foret} ». C'est la même parcelle ${recu.parcelle} ? Si oui, les deux fiches seront fusionnées.`, 'Fusionner', false)) cible = proche;
+    }
+    if (cible) {
+      const r = CP.fusionnerFiches(cible, recu);
+      Object.assign(cible, r.fiche); sauver('fiches', cible);
+      bilan.push(`Parcelle ${cible.parcelle} : ${r.ajoutees} placette(s) ajoutée(s)${r.majs ? ', ' + r.majs + ' mise(s) à jour' : ''}${r.conflits.length ? ' · martelage différent (' + r.conflits.join(', ') + ') : tes valeurs sont gardées' : ''}`);
+    } else {
+      recu.modifie = Date.now(); S.fiches.push(recu); await DB.put('fiches', nettoyer(recu)); Sync.plusTard();
+      bilan.push(`Parcelle ${recu.parcelle} : nouvelle fiche ajoutée`);
+    }
+  }
+  if (S.vue === 'fiches') vueFiches();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Fiche${d.fiches.length > 1 ? 's' : ''} de ${esc(d.de || 'ton collègue')} reçue${d.fiches.length > 1 ? 's' : ''}</h3>${bilan.map(b => `<p class="small">${esc(b)}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="btn pri" data-r="1">OK</button></div></div>`;
+  m.addEventListener('click', e => { if (e.target.closest('[data-r]') || e.target === m) m.remove(); });
   $('#layer').appendChild(m);
 }
 
@@ -769,7 +829,15 @@ const Sync = (() => {
     if (self.CPFirebaseMock) B = self.CPFirebaseMock;
     else if (CFG.firebase) { try { await chargerScript('lib/firebase-sync.js'); B = self.CPFirebase; B.init(CFG.firebase); } catch (e) { etat.erreur = 'Module de synchro indisponible'; return; } }
     else return;
-    B.onAuth(u => { user = u; majCompte(); if (pret()) lancer(); });
+    B.onAuth(async u => {
+      user = u; majCompte();
+      if (u && u.email && !S.profil) { // nom par défaut tiré de prenom.nom@…
+        const [pr, no] = u.email.split('@')[0].split(/[._-]/); const cap = x => x ? x[0].toUpperCase() + x.slice(1) : '';
+        S.profil = (cap(pr) + (no ? ' ' + no[0].toUpperCase() + '.' : '')).trim(); await DB.put('meta', { id: 'profil', nom: S.profil });
+        const el = $('#profilNom'); if (el && !el.value) el.value = S.profil;
+      }
+      if (pret()) lancer();
+    });
     window.addEventListener('online', () => lancer());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (user && !user.emailVerified) verifierSilencieux(); else lancer(); } });
     setInterval(() => { if (user && !user.emailVerified && document.visibilityState === 'visible') verifierSilencieux(); }, 15000);
@@ -789,29 +857,19 @@ const Sync = (() => {
       const mid = 'sync_' + user.uid;
       const meta = (await DB.get('meta', mid)) || { id: mid, push: 0, pull: 0 };
       const debut = Date.now(); let recus = 0;
-      // 1) envoi de ce qui a changé ici
-      for (const st of ['fiches', 'cloisos']) {
-        for (const x of (await DB.all(st)) || []) {
-          if ((x.modifie || 0) <= meta.push) continue;
-          await B.ecrire(st, x.id, { json: x.supprime ? '' : JSON.stringify(nettoyer(x)), modifie: x.modifie || debut, supprime: !!x.supprime });
-        }
-      }
-      for (const f of (await DB.all('fichiers')) || []) {
-        if (f.syncOK) continue;
-        const octets = new Uint8Array(await f.blob.arrayBuffer()); const n = Math.max(1, Math.ceil(octets.length / CHUNK)); const t = Date.now();
-        for (let k = 0; k < n; k++) await B.ecrire('fichiers', f.id + '_' + k, { parent: f.id, k, n, nom: f.nom || '', type: f.blob.type || '', octets: octets.subarray(k * CHUNK, (k + 1) * CHUNK), modifie: t });
-        await DB.put('fichiers', { ...f, syncOK: true });
-      }
-      meta.push = debut;
-      // 2) réception de ce qui a changé ailleurs (marge de 10 min pour les horloges décalées)
-      const depuis = Math.max(0, meta.pull - 600000); let maxVu = meta.pull;
+      // 1) réception d'abord (marge de 10 min pour les horloges décalées), pour ne jamais écraser un changement fait ailleurs
+      const depuis = Math.max(0, meta.pull - 600000); let maxVu = meta.pull; const recusIci = {};
       for (const st of ['fiches', 'cloisos']) {
         for (const d of await B.lireDepuis(st, depuis)) {
           maxVu = Math.max(maxVu, d.modifie || 0);
           const loc = await DB.get(st, d.id);
           if (loc && (loc.modifie || 0) >= (d.modifie || 0)) continue;
-          await DB.put(st, d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : { ...JSON.parse(d.json), modifie: d.modifie });
-          recus++;
+          let rec = d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : { ...JSON.parse(d.json), modifie: d.modifie };
+          // fiche modifiée ici ET ailleurs depuis la dernière synchro : on fusionne au lieu d'écraser
+          if (st === 'fiches' && loc && !loc.supprime && !rec.supprime && (loc.modifie || 0) > meta.push) rec = CP.fusionnerFiches(rec, loc).fiche;
+          else recusIci[st + d.id] = d.modifie;
+          await DB.put(st, rec); recus++;
+          if (st === 'fiches' && S.fiche && S.fiche.id === d.id && !rec.supprime) { Object.assign(S.fiche, rec); if (S.vue === 'fiche') panel(); }
         }
       }
       const morceaux = {};
@@ -822,6 +880,20 @@ const Sync = (() => {
         ms.sort((a, b) => a.k - b.k);
         await DB.put('fichiers', { id: pid, nom: ms[0].nom, blob: new Blob(ms.map(m => m.octets), { type: ms[0].type }), cree: ms[0].modifie, syncOK: true });
       }
+      // 2) envoi de ce qui a changé ici (sauf ce qu'on vient de recevoir tel quel)
+      for (const st of ['fiches', 'cloisos']) {
+        for (const x of (await DB.all(st)) || []) {
+          if ((x.modifie || 0) <= meta.push || recusIci[st + x.id] === x.modifie) continue;
+          await B.ecrire(st, x.id, { json: x.supprime ? '' : JSON.stringify(nettoyer(x)), modifie: x.modifie || debut, supprime: !!x.supprime });
+        }
+      }
+      for (const f of (await DB.all('fichiers')) || []) {
+        if (f.syncOK) continue;
+        const octets = new Uint8Array(await f.blob.arrayBuffer()); const n = Math.max(1, Math.ceil(octets.length / CHUNK)); const t = Date.now();
+        for (let k = 0; k < n; k++) await B.ecrire('fichiers', f.id + '_' + k, { parent: f.id, k, n, nom: f.nom || '', type: f.blob.type || '', octets: octets.subarray(k * CHUNK, (k + 1) * CHUNK), modifie: t });
+        await DB.put('fichiers', { ...f, syncOK: true });
+      }
+      meta.push = debut;
       meta.pull = maxVu; await DB.put('meta', meta); reessai = false;
       etat.derniere = new Date(); etat.texte = '';
       if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos'].includes(S.vue)) go(S.vue); else toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); }
@@ -892,15 +964,17 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'retour') { if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
   else if (a === 'go') go(b.dataset.v);
-  else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
+  else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); f.placettes[0].auteur = S.profil; const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
   else if (a === 'ouvrirFiche') { S.fiche = S.fiches.find(f => f.id === b.dataset.id); S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); }
   else if (a === 'onglet') { S.onglet = b.dataset.v; document.querySelectorAll('.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.onglet)); panel(); }
   else if (a === 'placette') { S.pIdx = +b.dataset.i; panel(); }
-  else if (a === 'ajoutPlacette') { S.fiche.placettes.push(CP.placetteVide(S.fiche.placettes.length + 1)); S.pIdx = S.fiche.placettes.length - 1; sauver('fiches', S.fiche); panel(); }
-  else if (a === 'supprPlacette') { if (await confirmer('Supprimer la placette ' + (S.pIdx + 1) + ' ?', 'Ses valeurs seront effacées.', 'Supprimer')) { S.fiche.placettes.splice(S.pIdx, 1); S.fiche.placettes.forEach((p, i) => (p.n = i + 1)); S.pIdx = Math.max(0, S.pIdx - 1); sauver('fiches', S.fiche); panel(); } }
+  else if (a === 'ajoutPlacette') { S.fiche.placettes.push(CP.placetteVide(S.fiche.placettes.length + 1, S.profil)); S.pIdx = S.fiche.placettes.length - 1; sauver('fiches', S.fiche); panel(); }
+  else if (a === 'supprPlacette') { if (await confirmer('Supprimer la placette ' + (S.pIdx + 1) + ' ?', 'Ses valeurs seront effacées.', 'Supprimer')) { (S.fiche.placettesSupprimees ||= []).push(S.fiche.placettes[S.pIdx].id); S.fiche.placettes.splice(S.pIdx, 1); S.fiche.placettes.forEach((p, i) => (p.n = i + 1)); S.pIdx = Math.max(0, S.pIdx - 1); sauver('fiches', S.fiche); panel(); } }
   else if (a === 'mode') { S.mode = b.dataset.v; panel(); }
   else if (a === 'cell') tapCell(b);
   else if (a === 'exportExcel') exportExcel();
+  else if (a === 'recevoir') recevoirFiches();
+  else if (a === 'profil') { const v = ($('#profilNom')?.value || '').trim(); S.profil = v; await DB.put('meta', { id: 'profil', nom: v }); toast(v ? 'Nom enregistré : ' + v : 'Nom effacé'); }
   else if (a === 'menuFiche') menuFiche();
   else if (a === 'nouveauProjet') nouveauProjet();
   else if (a === 'ouvrirProjet') ouvrirProjet(b.dataset.id);
@@ -941,11 +1015,20 @@ document.addEventListener('input', e => {
   if (t.dataset.pchamp && S.projet) { S.projet[t.dataset.pchamp] = t.value; sauver('cloisos', S.projet); }
 });
 
-async function charger() { S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime); }
+async function charger() {
+  S.profil = (await DB.get('meta', 'profil'))?.nom || S.profil || '';
+  S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime);
+  for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime); }
 (async () => {
   await DB.open(); await charger(); vueAccueil(); Sync.init();
   window.CPdebug = { S, V, CP, rafraichir: () => { vueProjet(); ajusterVue(); } };
-  try { if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  try {
+    if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      const avait = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait) bandeauMaj(); });
+    }
+  } catch (e) {}
   try { navigator.storage?.persist?.(); } catch (e) {}
 })();
 }

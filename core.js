@@ -8,16 +8,74 @@
 
   /* ---------- Fiches relascopiques ---------- */
   const zero3 = () => [0, 0, 0];
-  function placetteVide(n) {
+  const nid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function placetteVide(n, auteur) {
     const g = {}; ESS.forEach(e => (g[e] = [null, null, null]));
-    return { n, g, taillis: null };
+    return { id: nid('pl'), n, g, taillis: null, auteur: auteur || '', modifie: Date.now() };
+  }
+  /* Anciennes fiches : chaque placette reçoit un identifiant et un auteur (une seule fois). Renvoie true si modifié. */
+  function migrerFiche(f, auteurParDefaut) {
+    let ch = false;
+    (f.placettes || []).forEach(p => {
+      if (!p.id) { p.id = nid('pl'); ch = true; }
+      if (p.auteur === undefined) { p.auteur = auteurParDefaut || ''; ch = true; }
+      if (!p.modifie) { p.modifie = f.modifie || Date.now(); ch = true; }
+    });
+    if (!f.placettesSupprimees) { f.placettesSupprimees = []; ch = true; }
+    return ch;
+  }
+  const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /* Même parcelle = même forêt, même parcelle, même année de diagnostic */
+  function cleFiche(f) { return normTxt(f.foret).replace(/^f[cdr](?=[a-z])/, '') + '|' + normTxt(f.parcelle) + '|' + String(f.date || '').slice(0, 4); }
+  function memeParcelleAnnee(a, b) { return normTxt(a.parcelle) === normTxt(b.parcelle) && String(a.date || '').slice(0, 4) === String(b.date || '').slice(0, 4); }
+  /* Fusion sans perte : les placettes s'ajoutent, une placette présente des deux côtés garde sa version la plus récente,
+     les placettes supprimées restent supprimées. Renvoie { fiche, ajoutees, majs, conflits }. */
+  function fusionnerFiches(A, B) {
+    const R = JSON.parse(JSON.stringify(A)), b = JSON.parse(JSON.stringify(B));
+    migrerFiche(R); migrerFiche(b);
+    const tomb = new Set([...(R.placettesSupprimees || []), ...(b.placettesSupprimees || [])]);
+    const parId = new Map(R.placettes.map(p => [p.id, p]));
+    let ajoutees = 0, majs = 0, conflits = [];
+    b.placettes.forEach(p => {
+      if (tomb.has(p.id)) return;
+      const q = parId.get(p.id);
+      if (!q) { R.placettes.push(p); parId.set(p.id, p); ajoutees++; }
+      else if ((p.modifie || 0) > (q.modifie || 0)) { Object.assign(q, p); majs++; }
+    });
+    R.placettes = R.placettes.filter(p => !tomb.has(p.id));
+    R.placettes.forEach((p, i) => (p.n = i + 1));
+    if (!R.placettes.length) R.placettes = [placetteVide(1)];
+    R.placettesSupprimees = [...tomb];
+    if ((R.surface === null || R.surface === '' || R.surface === undefined) && b.surface !== null && b.surface !== undefined) R.surface = b.surface;
+    if (!R.date && b.date) R.date = b.date;
+    ['commentaires', 'regeneration', 'travaux'].forEach(k => {
+      const x = (b[k] || '').trim(); if (!x) return;
+      const y = (R[k] || '').trim(); if (y.includes(x)) return;
+      R[k] = y ? y + '\n' + x : x;
+    });
+    const vide = v => v === null || v === undefined || v === '';
+    ESS.forEach(e => (b.prelev?.[e] || []).forEach((v, i) => {
+      if (vide(v)) return; const cur = R.prelev[e][i];
+      if (vide(cur)) R.prelev[e][i] = v; else if (Number(cur) !== Number(v)) conflits.push(e + ' ' + CL[i]);
+    }));
+    if (!vide(b.prelevTaillis)) { if (vide(R.prelevTaillis)) R.prelevTaillis = b.prelevTaillis; else if (Number(R.prelevTaillis) !== Number(b.prelevTaillis)) conflits.push('taillis'); }
+    R.modifie = Date.now();
+    return { fiche: R, ajoutees, majs, conflits };
+  }
+  /* « 1-3 Loïk R. ; 4-6 Paul D. » */
+  function resumeAuteurs(f) {
+    const pl = f.placettes.filter(placetteUtilisee); const groupes = [];
+    pl.forEach((p, i) => { const a = p.auteur || '?'; const g = groupes[groupes.length - 1];
+      if (g && g.a === a && g.fin === i) g.fin = i + 1; else groupes.push({ a, deb: i + 1, fin: i + 1 }); });
+    const auteurs = new Set(pl.map(p => p.auteur || '?'));
+    return auteurs.size > 1 ? groupes.map(g => (g.deb === g.fin ? g.deb : g.deb + '-' + g.fin) + ' ' + g.a).join(' ; ') : '';
   }
   function nouvelleFiche() {
     const prelev = {}; ESS.forEach(e => (prelev[e] = [null, null, null]));
     return {
       id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       foret: 'FC-', parcelle: '', surface: null, date: new Date().toISOString().slice(0, 10),
-      placettes: [placetteVide(1)], prelev, prelevTaillis: null,
+      placettes: [placetteVide(1)], placettesSupprimees: [], prelev, prelevTaillis: null,
       commentaires: '', regeneration: '', travaux: '',
       cree: Date.now(), modifie: Date.now()
     };
@@ -114,7 +172,9 @@
       const t = (p.taillis === null || p.taillis === '' || p.taillis === undefined) ? (used ? 0 : null) : Number(p.taillis);
       if (t !== null) w.push([S1, 'H' + base, t]);
     });
-    if (f.commentaires) w.push([S1, 'K16', f.commentaires]);
+    const aut = resumeAuteurs(f);
+    const com = [f.commentaires || '', aut ? 'Placettes : ' + aut : ''].filter(Boolean).join('\n');
+    if (com) w.push([S1, 'K16', com]);
     if (f.regeneration) w.push([S1, 'K19', f.regeneration]);
     if (f.travaux) w.push([S1, 'K22', f.travaux]);
     const anyPrel = ESS.some(e => f.prelev[e].some(v => v !== null && v !== '')) || (f.prelevTaillis !== null && f.prelevTaillis !== '');
@@ -468,7 +528,7 @@
     return { shp: new Uint8Array(shp.buffer), shx: new Uint8Array(shx.buffer), dbf, prj: prj || PRJ93, cpg: 'UTF-8' };
   }
 
-  const API = { ESS, ESS_NOM, CL, MAX_PLACETTES, placetteVide, nouvelleFiche, placetteUtilisee, statsPlacette, statsFiche, comparerFiches,
+  const API = { ESS, ESS_NOM, CL, MAX_PLACETTES, placetteVide, migrerFiche, cleFiche, memeParcelleAnnee, fusionnerFiches, resumeAuteurs, normTxt, nouvelleFiche, placetteUtilisee, statsPlacette, statsFiche, comparerFiches,
     ecrituresExcel, exporterExcel, nomFichierFiche, lireZipSHP, lireSHP, lireDBF, prjEstMetrique, analyserLigne, geometrie, geometrieBase, prolonger, raccorder, angleDominant,
     angleParallelePour, entraxes, mediane, longueur, lisser, appliquer, inverser, calage2Points, pxParMetre, ecrireSHP, setCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CP = API;
