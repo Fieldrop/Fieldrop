@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173d2b">
+<title>Centre Pro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+/*
+VOICE: outil de terrain, sobre et sûr de lui, lisible en plein soleil et avec des gants.
+IDEA: le carnet de martelage — fiche cartonnée vert forêt, chiffres gros, traits de peinture de marquage.
+PICTURE: l'outil lui-même (grille de saisie, plan avec les cloisos), en haut, sans décor.
+COLOUR and TYPE: vert forêt dominant #173d2b, papier clair, accent orange de marquage #ff6a2b ; polices système (hors ligne).
+LAYOUT: une colonne sur téléphone, barre du haut collante, actions en bas à portée de pouce ; deux colonnes au-delà de 900px.
+*/
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f2,#0e1712);--card:light-dark(#ffffff,#16241c);--ink:light-dark(#14211a,#e6efe8);--mute:light-dark(#5b6b61,#9db0a3);
+ --line:light-dark(#d9e1da,#2a3b31);--forest:light-dark(#173d2b,#9fd3b2);--forestbg:#173d2b;--paint:#ff6a2b;--paintink:light-dark(#c2410c,#ff8a55);
+ --soft:light-dark(#e8efe9,#1d2e24);--danger:light-dark(#b42318,#ff8a80);--ok:light-dark(#1d6b40,#7fd6a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--paint);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--forestbg);color:#eef6f0;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;min-height:56px}
+.top h1{font-size:19px;margin:0;line-height:1.15;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{display:block;font-size:12.5px;font-weight:400;opacity:.8}
+.top button{background:transparent;border:0;color:inherit;min-width:44px;min-height:44px;border-radius:10px;font-size:15px}
+.top button:active{background:rgba(255,255,255,.12)}
+.ver{font-size:12px;opacity:.75;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:2px 8px}
+main{max-width:1100px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) calc(110px + env(safe-area-inset-bottom))}
+h2{font-size:22px;line-height:1.15;margin:8px 0 12px}
+h3{font-size:17px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.muted{color:var(--mute)}.small{font-size:13.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.tile{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;position:relative;overflow:hidden}
+.tile b{display:block;font-size:20px}
+.tile .n{font-size:40px;font-weight:800;color:var(--forest);line-height:1;margin-top:10px;font-variant-numeric:tabular-nums}
+.tile svg{position:absolute;right:-8px;bottom:-8px;width:120px;height:120px;opacity:.9}
+.list{display:flex;flex-direction:column;gap:8px}
+.grp{font-size:13.5px;font-weight:700;color:var(--mute);margin:14px 2px 2px}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px}
+.item .t{flex:1}.item .t b{display:block;font-size:17px}
+.item .k{font-weight:800;font-size:18px;color:var(--forest);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12.5px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--mute);margin-right:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
+.btn.paint{background:var(--paint);border-color:var(--paint);color:#1a0d05}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:15;width:62px;height:62px;border-radius:20px;border:0;background:var(--paint);color:#1a0d05;font-size:34px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--mute)}
+input[type=text],input[type=number],input[type=date],select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin:14px -2px 12px;padding:2px;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.tabs button[aria-selected=true]{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips button{flex:none;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:17px}
+.chips button.on{border:2px solid var(--paint);color:var(--paintink)}
+.chips button.vide{color:var(--mute);font-weight:500}
+.mode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.mode button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.mode button.on{background:var(--forestbg);color:#fff;border-color:var(--forestbg)}
+.mode button.on.moins{background:var(--danger);border-color:var(--danger);color:#fff}
+.grid{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+.grid .h{font-size:13px;font-weight:700;color:var(--mute);text-align:center;align-self:end}
+.grid .e{font-weight:800;display:flex;align-items:center;font-size:15px}
+.grid .e small{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
+.cell{min-height:64px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;touch-action:manipulation;user-select:none}
+.cell.z{color:var(--mute);font-weight:500}
+.cell:active{background:var(--soft)}
+input.cell{text-align:center;padding:0}
+.flash{animation:fl .35s ease-out}
+@keyframes fl{from{box-shadow:inset 0 0 0 3px var(--paint)}to{box-shadow:inset 0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.stat span{display:block;font-size:12.5px;color:var(--mute)}
+.stat b{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b small{font-size:13px;font-weight:500;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12.5px;color:var(--mute);font-weight:700}
+tfoot td{font-weight:800}
+.scroll{overflow-x:auto}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:42px minmax(0,1fr) 54px;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:22px;border-radius:6px;background:var(--forest)}
+.bar i.b2{opacity:.7}.bar i.b3{background:var(--paint)}
+.bar span:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.tri{width:100%;max-width:420px;aspect-ratio:1.12;display:block;margin:auto}
+.mart{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.mart input{text-align:center}
+/* Cloisos */
+.lgn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lgn .no{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--soft)}
+.lgn .no.dr{background:var(--paint);color:#1a0d05}
+.lgn .seg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.seg button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.seg button.on{background:var(--forestbg);color:#fff;border-color:var(--forestbg)}
+.stage{position:relative;height:min(72vh,720px);min-height:380px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:light-dark(#fafbf9,#0b120e)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.hint{position:absolute;left:8px;right:8px;top:8px;background:rgba(23,61,43,.92);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;pointer-events:none}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.tools button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.tools button.on{background:var(--paint);border-color:var(--paint);color:#1a0d05}
+.nudge{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.nudge button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--forestbg)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:#14211a;color:#fff;padding:10px 16px;border-radius:12px;z-index:50;max-width:min(92vw,520px);font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:60;padding:16px}
+.modal .card{max-width:440px;width:100%}
+.empty{text-align:center;padding:36px 16px;color:var(--mute)}
+.empty svg{width:120px;height:80px;display:block;margin:0 auto 10px}
+.side{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:960px){.side{grid-template-columns:340px minmax(0,1fr)}.side>.colL{max-height:calc(100vh - 120px);overflow:auto;position:sticky;top:76px}}
+.hide{display:none!important}
+@media(max-width:600px){.nom{display:none}th,td{padding:7px 4px}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="app"><p class="muted">Chargement…</p></main>
+<div id="layer"></div>
+
+<script src="lib/jszip.js"></script>
+<script src="modele.js"></script>
+<script src="core.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const VERSION = '1.1.0';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+const fmtF = (v, d = 1) => (v === null || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const { ESS, ESS_NOM, CL } = CP;
+
+/* ---------- Stockage local (IndexedDB, repli en mémoire) ---------- */
+const DB = (() => {
+  let db = null; const mem = { fiches: new Map(), cloisos: new Map(), fichiers: new Map(), meta: new Map() };
+  const open = () => new Promise(res => {
+    try {
+      const r = indexedDB.open('centre-pro', 2);
+      r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
+      r.onsuccess = () => { db = r.result; res(true); };
+      r.onerror = () => res(false);
+    } catch (e) { res(false); }
+  });
+  const tx = (store, mode, fn) => new Promise((res, rej) => {
+    if (!db) return res(fn(null));
+    try { const t = db.transaction(store, mode); const s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r && r.result !== undefined ? r.result : undefined); t.onerror = () => rej(t.error); }
+    catch (e) { rej(e); }
+  });
+  return {
+    open, get persistant() { return !!db; },
+    all: async store => db ? tx(store, 'readonly', s => s.getAll()) : [...mem[store].values()],
+    get: async (store, id) => db ? tx(store, 'readonly', s => s.get(id)) : mem[store].get(id),
+    put: async (store, obj) => db ? tx(store, 'readwrite', s => s.put(obj)) : mem[store].set(obj.id, obj),
+    del: async (store, id) => db ? tx(store, 'readwrite', s => s.delete(id)) : mem[store].delete(id)
+  };
+})();
+
+/* ---------- État ---------- */
+const S = { vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '' };
+const saveTimers = {};
+function sauver(store, obj) {
+  obj.modifie = Date.now();
+  clearTimeout(saveTimers[obj.id]);
+  saveTimers[obj.id] = setTimeout(() => DB.put(store, nettoyer(obj)).then(() => Sync.plusTard()).catch(e => toast('Erreur d\'enregistrement : ' + e.message)), 300);
+}
+const nettoyer = obj => JSON.parse(JSON.stringify(obj, (k, v) => k === 'analyse' ? undefined : v));
+async function supprimer(store, id) { // pierre tombale : la suppression part aussi sur les autres appareils
+  await DB.put(store, { id, supprime: true, modifie: Date.now() }); Sync.plusTard();
+}
+
+/* ---------- Petits utilitaires d'interface ---------- */
+let toastT;
+function toast(msg) { const l = $('#layer'); l.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg; l.appendChild(d); clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 3200); }
+function confirmer(titre, texte, ok = 'Confirmer', danger = true) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(titre)}</h3><p class="muted">${esc(texte)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-r="0">Annuler</button><button class="btn ${danger ? 'danger' : 'pri'}" data-r="1">${esc(ok)}</button></div></div>`;
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b || e.target === m) { m.remove(); res(b?.dataset.r === '1'); } });
+    $('#layer').appendChild(m); m.querySelector('[data-r="1"]').focus();
+  });
+}
+const loaded = {};
+function chargerScript(src) { return loaded[src] ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Impossible de charger ' + src)); document.head.appendChild(s); }); }
+let pdfjs = null;
+async function chargerPdfjs() {
+  if (pdfjs) return pdfjs;
+  pdfjs = await import('./lib/pdf.js');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.js', location.href).href;
+  return pdfjs;
+}
+let downloadsCap = null;
+function capTelechargement() {
+  if (!downloadsCap) { try { downloadsCap = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null); } catch (e) { downloadsCap = Promise.resolve(null); } }
+  return downloadsCap;
+}
+async function telecharger(nom, data, mime) {
+  const cap = await capTelechargement();
+  if (cap) {
+    try { await cap.save({ filename: nom, data: data instanceof Blob ? data : new Blob([data], { type: mime }) }); toast('Fichier prêt : ' + nom); return; }
+    catch (e) { if (e && e.code === 'declined') return; if (e && e.code && e.code !== 'unavailable') { toast('Téléchargement impossible ici (' + e.code + ')'); return; } }
+  }
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mime }));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Fichier enregistré : ' + nom);
+}
+function choisirFichier(accept) {
+  return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); });
+}
+const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const blobToB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+
+/* ---------- Barre du haut ---------- */
+function barre(titre, sous, retour, extra = '') {
+  $('#top').innerHTML = `${retour ? `<button data-act="retour" aria-label="Retour">&#8592;</button>` : ''}<h1>${esc(titre)}${sous ? `<span class="sub">${esc(sous)}</span>` : ''}</h1>${extra}`;
+}
+
+/* ================= ACCUEIL ================= */
+const icoFiche = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="78" cy="78" r="44" fill="none" stroke="var(--soft)" stroke-width="10"/><path d="M78 78 L78 34" stroke="var(--paint)" stroke-width="6" stroke-linecap="round"/><path d="M78 78 L112 60" stroke="var(--forest)" stroke-width="6" stroke-linecap="round" opacity=".5"/><circle cx="78" cy="78" r="6" fill="var(--forest)"/></svg>`;
+const icoCloiso = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M30 120 L70 10 L120 30 L120 120Z" fill="var(--soft)"/><g stroke="var(--paint)" stroke-width="5" stroke-linecap="round"><path d="M52 112 L118 82"/><path d="M60 88 L118 62"/><path d="M68 64 L118 42"/></g></svg>`;
+function vueAccueil() {
+  barre('Centre Pro', 'Outils terrain', false, `<span class="ver">v${VERSION}</span>`);
+  $('#app').innerHTML = `
+  <div class="tiles">
+    <button class="tile" data-act="go" data-v="fiches"><b>Fiches relascopiques</b><span class="muted small">Tour relascopique, moyennes, martelage, export Excel</span><div class="n">${S.fiches.length}</div>${icoFiche}</button>
+    <button class="tile" data-act="go" data-v="cloisos"><b>Cloisos</b><span class="muted small">Couche Relevé → cloisos redressés sur le plan</span><div class="n">${S.cloisos.length}</div>${icoCloiso}</button>
+  </div>
+  <h3>Compte et synchro</h3>
+  <div class="card" id="compte">${Sync.carteHTML()}</div>
+  <h3>Sauvegarde fichier</h3>
+  <div class="card">
+    <p class="small muted" style="margin-top:0">${DB.persistant ? 'Tout est enregistré sur cet appareil et marche sans réseau.' : 'Stockage local indisponible dans cette vue : les données seront perdues à la fermeture. Exportez une sauvegarde.'}
+    Une sauvegarde fichier sert de copie de secours, ou à transférer sans compte.</p>
+    <div class="row"><button class="btn" data-act="exportTout">Exporter une sauvegarde</button><button class="btn" data-act="importTout">Importer une sauvegarde</button></div>
+  </div>
+  `;
+}
+
+/* ================= FICHES : LISTE ================= */
+function vueFiches() {
+  barre('Fiches relascopiques', S.fiches.length + ' fiche' + (S.fiches.length > 1 ? 's' : ''), true);
+  const q = S.recherche.trim().toLowerCase();
+  const fs = S.fiches.filter(f => !q || (f.foret + ' ' + f.parcelle).toLowerCase().includes(q)).sort(CP.comparerFiches);
+  let html = `<input type="text" id="rech" placeholder="Chercher une forêt ou une parcelle" value="${esc(S.recherche)}" aria-label="Chercher">`;
+  if (!S.fiches.length) html += `<div class="empty"><svg viewBox="0 0 120 80"><g stroke="var(--line)" stroke-width="6" stroke-linecap="round"><path d="M10 60 L110 30"/><path d="M10 40 L80 19"/></g><circle cx="60" cy="45" r="8" fill="var(--paint)"/></svg>Aucune fiche pour l'instant.<br>Touchez <b>+</b> pour créer une fiche à partir du modèle Diag_G.</div>`;
+  let grp = null; html += '<div class="list">';
+  fs.forEach(f => {
+    const g = (f.foret || 'Sans forêt').trim();
+    if (g !== grp) { grp = g; html += `<div class="grp">${esc(g)}</div>`; }
+    const st = CP.statsFiche(f);
+    html += `<button class="item" data-act="ouvrirFiche" data-id="${esc(f.id)}"><span class="t"><b>Parcelle ${esc(f.parcelle || '?')}</b><span class="pill">${esc(f.date ? f.date.split('-').reverse().join('/') : 'sans date')}</span><span class="pill">${st.n} placette${st.n > 1 ? 's' : ''}</span></span><span class="k">${fmt(st.gt)} <small class="muted">m²/ha</small></span></button>`;
+  });
+  html += '</div><button class="fab" data-act="nouvelleFiche" aria-label="Nouvelle fiche">+</button>';
+  $('#app').innerHTML = html;
+  const r = $('#rech'); r.addEventListener('input', () => { S.recherche = r.value; const pos = r.selectionStart; vueFiches(); const n = $('#rech'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+
+/* ================= FICHE : ÉDITION ================= */
+function vueFiche() {
+  const f = S.fiche;
+  barre('Parcelle ' + (f.parcelle || '?'), f.foret, true, `<button data-act="menuFiche" aria-label="Actions">&#8942;</button>`);
+  const onglets = [['placettes', 'Placettes'], ['synthese', 'Synthèse'], ['martelage', 'Martelage'], ['notes', 'Notes']];
+  $('#app').innerHTML = `
+  <div class="fields">
+    <label class="f">Forêt<input type="text" data-champ="foret" value="${esc(f.foret)}" autocomplete="off"></label>
+    <label class="f">Parcelle<input type="text" data-champ="parcelle" value="${esc(f.parcelle)}" inputmode="text" autocomplete="off"></label>
+    <label class="f">Surface (ha)<input type="number" step="0.01" inputmode="decimal" data-champ="surface" value="${f.surface ?? ''}"></label>
+    <label class="f">Date<input type="date" data-champ="date" value="${esc(f.date || '')}"></label>
+  </div>
+  <div class="tabs" role="tablist">${onglets.map(([k, t]) => `<button role="tab" aria-selected="${S.onglet === k}" data-act="onglet" data-v="${k}">${t}</button>`).join('')}</div>
+  <div id="panel"></div>
+  <div class="row" style="margin-top:18px"><button class="btn paint" data-act="exportExcel">Exporter en Excel</button></div>`;
+  panel();
+}
+function panel() {
+  const p = $('#panel'); if (!p) return;
+  ({ placettes: panelPlacettes, synthese: panelSynthese, martelage: panelMartelage, notes: panelNotes })[S.onglet](p);
+}
+function panelPlacettes(el) {
+  const f = S.fiche; if (S.pIdx >= f.placettes.length) S.pIdx = f.placettes.length - 1;
+  const p = f.placettes[S.pIdx]; const st = CP.statsPlacette(p);
+  const saisie = S.mode === 'clavier';
+  const cell = (v, data) => saisie
+    ? `<input class="cell" type="number" inputmode="decimal" step="0.5" min="0" ${data} value="${v ?? ''}" aria-label="valeur">`
+    : `<button class="cell ${v ? '' : 'z'}" ${data}>${v === null || v === undefined ? '·' : fmt(v)}</button>`;
+  el.innerHTML = `
+  <div class="chips">${f.placettes.map((q, i) => `<button class="${i === S.pIdx ? 'on' : ''} ${CP.placetteUtilisee(q) ? '' : 'vide'}" data-act="placette" data-i="${i}" aria-label="Placette ${i + 1}">${i + 1}</button>`).join('')}
+  ${f.placettes.length < CP.MAX_PLACETTES ? `<button data-act="ajoutPlacette" aria-label="Ajouter une placette">+</button>` : ''}</div>
+  <div class="mode" role="group" aria-label="Mode de saisie">
+    ${[['+1', '+1'], ['+0.5', '+½'], ['-1', '−1'], ['clavier', 'Clavier']].map(([k, t]) => `<button class="${S.mode === k ? 'on' : ''} ${k === '-1' ? 'moins' : ''}" data-act="mode" data-v="${k}">${t}</button>`).join('')}
+  </div>
+  <div class="grid">
+    <span></span>${CL.map(c => `<span class="h">${c}</span>`).join('')}
+    ${ESS.map(e => `<span class="e"><span>${e}<small>${ESS_NOM[e]}</small></span></span>${p.g[e].map((v, i) => cell(v, `data-act="cell" data-e="${e}" data-i="${i}"`)).join('')}`).join('')}
+    <span class="e"><span>Taillis<small>G taillis</small></span></span>${cell(p.taillis, 'data-act="cell" data-e="taillis" data-i="0"')}<span></span><span></span>
+  </div>
+  <div class="tot">
+    <div class="stat"><span>G futaie</span><b>${fmt(st.gf)}</b></div>
+    <div class="stat"><span>G taillis</span><b>${fmt(st.taillis)}</b></div>
+    <div class="stat"><span>G total</span><b>${fmt(st.gt)} <small>m²/ha</small></b></div>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="btn danger" data-act="supprPlacette" ${f.placettes.length < 2 ? 'disabled' : ''}>Supprimer la placette ${S.pIdx + 1}</button></div>
+  <p class="small muted">Les cases vides d'une placette visitée comptent pour 0 dans les moyennes (le modèle Excel d'origine les ignorait, ce qui gonflait la moyenne). Maximum ${CP.MAX_PLACETTES} placettes, comme dans le modèle.</p>`;
+  if (saisie) el.querySelectorAll('input.cell').forEach(i => i.addEventListener('input', () => {
+    const v = i.value === '' ? null : Math.max(0, Number(i.value));
+    if (i.dataset.e === 'taillis') p.taillis = v; else p.g[i.dataset.e][+i.dataset.i] = v;
+    sauver('fiches', f); majTotauxPlacette();
+  }));
+}
+function majTotauxPlacette() {
+  const st = CP.statsPlacette(S.fiche.placettes[S.pIdx]);
+  const b = document.querySelectorAll('.tot .stat b');
+  if (b.length === 3) { b[0].textContent = fmt(st.gf); b[1].textContent = fmt(st.taillis); b[2].innerHTML = fmt(st.gt) + ' <small>m²/ha</small>'; }
+}
+function tapCell(btn) {
+  const f = S.fiche, p = f.placettes[S.pIdx], e = btn.dataset.e, i = +btn.dataset.i;
+  const cur = e === 'taillis' ? p.taillis : p.g[e][i];
+  const d = { '+1': 1, '+0.5': 0.5, '-1': -1 }[S.mode];
+  let v = Math.max(0, (cur || 0) + d);
+  if (d < 0 && !cur) v = null;
+  if (e === 'taillis') p.taillis = v; else p.g[e][i] = v;
+  btn.textContent = v === null ? '·' : fmt(v); btn.classList.toggle('z', !v);
+  btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash');
+  try { navigator.vibrate && navigator.vibrate(12); } catch (x) {}
+  document.querySelectorAll('.chips button[data-i]')[S.pIdx]?.classList.toggle('vide', !CP.placetteUtilisee(p));
+  sauver('fiches', f); majTotauxPlacette();
+}
+function triangleSVG(st) {
+  const W = 400, H = 356, m = 28, side = W - 2 * m, h = side * Math.sqrt(3) / 2;
+  const P = (x, y) => [m + x / 100 * side, H - m - y / 100 * side]; // repère du modèle : BM=(0,0), PB=(100,0), GB=(50,86.6)
+  const [a, b, c] = [P(0, 0), P(100, 0), P(50, 86.6)];
+  let g = '';
+  for (let k = 10; k < 100; k += 10) {
+    const t = k / 100; const L = (u, v) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+    [[L(a, b), L(c, b)], [L(a, c), L(b, c)], [L(b, a), L(c, a)]].forEach(([u, v]) => g += `<line x1="${u[0]}" y1="${u[1]}" x2="${v[0]}" y2="${v[1]}" stroke="var(--line)" stroke-width="1"/>`);
+  }
+  const pt = (t, col, lab) => { if (!t) return ''; const [x, y] = P(t.x, t.y); return `<circle cx="${x}" cy="${y}" r="8" fill="${col}" stroke="var(--card)" stroke-width="2"/><text x="${x + 12}" y="${y + 5}" font-size="14" font-weight="700" fill="var(--ink)">${lab}</text>`; };
+  return `<svg class="tri" viewBox="0 0 ${W} ${H}" role="img" aria-label="Triangle de structure PB BM GB">
+    <polygon points="${[a, b, c].map(p => p.join(',')).join(' ')}" fill="var(--soft)" stroke="var(--mute)" stroke-width="1.5"/>${g}
+    <text x="${a[0]}" y="${a[1] + 20}" font-size="13" fill="var(--mute)" text-anchor="start">BM 100 %</text>
+    <text x="${b[0]}" y="${b[1] + 20}" font-size="13" fill="var(--mute)" text-anchor="end">PB 100 %</text>
+    <text x="${c[0]}" y="${c[1] - 8}" font-size="13" fill="var(--mute)" text-anchor="middle">GB 100 %</text>
+    ${pt(st.triAvant, 'var(--forest)', 'Avant')}${pt(st.triApres, 'var(--paint)', 'Après')}</svg>`;
+}
+function panelSynthese(el) {
+  const st = CP.statsFiche(S.fiche);
+  if (!st.n) { el.innerHTML = `<div class="empty">Remplissez au moins une placette pour voir la synthèse.</div>`; return; }
+  el.innerHTML = `
+  <div class="tot" style="margin-top:0">
+    <div class="stat"><span>G futaie moyenne</span><b>${fmtF(st.gf)}</b></div>
+    <div class="stat"><span>G taillis moyenne</span><b>${fmtF(st.taillis)}</b></div>
+    <div class="stat"><span>G totale</span><b>${fmtF(st.gt)} <small>m²/ha</small></b></div>
+  </div>
+  <p class="small muted">${st.n} placette${st.n > 1 ? 's' : ''} · G futaie min ${fmt(st.gfMinMax[0])} / max ${fmt(st.gfMinMax[1])} · taillis min ${fmt(st.tlMinMax[0])} / max ${fmt(st.tlMinMax[1])}</p>
+  <div class="card scroll"><table><thead><tr><th>Moyennes m²/ha</th>${CL.map(c => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead>
+  <tbody>${ESS.map(e => `<tr><td>${e} <span class="muted small nom">${ESS_NOM[e]}</span></td>${st.moy[e].map(v => `<td>${fmtF(v)}</td>`).join('')}<td><b>${fmtF(st.totEss[e])}</b></td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Total</td>${st.totCl.map(v => `<td>${fmtF(v)}</td>`).join('')}<td>${fmtF(st.gf)}</td></tr><tr><td>%</td>${st.pct.map(v => `<td>${fmt(v * 100, 0)} %</td>`).join('')}<td></td></tr></tfoot></table></div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3 style="margin-top:0">Répartition PB / BM / GB</h3><div class="bars">${CL.map((c, i) => `<div class="bar"><span>${c}</span><i class="b${i + 1}" style="width:${Math.max(1, st.pct[i] * 100)}%"></i><span>${fmt(st.pct[i] * 100, 0)} %</span></div>`).join('')}</div></div>
+    <div class="card"><h3 style="margin-top:0">Structure</h3>${triangleSVG(st)}<p class="small muted" style="margin-bottom:0">Point « Après » affiché dès qu'un prélèvement est saisi dans Martelage.</p></div>
+  </div>`;
+}
+function panelMartelage(el) {
+  const f = S.fiche, st = CP.statsFiche(f);
+  el.innerHTML = `
+  <p class="small muted" style="margin-top:0">Prélèvements en m²/ha, à remplir avec la synthèse Désignation / ProdBois.</p>
+  <div class="mart"><span></span>${CL.map(c => `<span class="h" style="text-align:center;font-size:13px;font-weight:700;color:var(--mute)">${c}</span>`).join('')}
+  ${ESS.map(e => `<span class="e" style="font-weight:800">${e}</span>${f.prelev[e].map((v, i) => `<input type="number" inputmode="decimal" step="0.1" min="0" data-pe="${e}" data-pi="${i}" value="${v ?? ''}" aria-label="Prélèvement ${e} ${CL[i]}">`).join('')}`).join('')}
+  <span class="e" style="font-weight:800">Taillis</span><input type="number" inputmode="decimal" step="0.1" min="0" data-pe="taillis" value="${f.prelevTaillis ?? ''}" aria-label="Prélèvement taillis"><span></span><span></span></div>
+  <div id="martRes"></div>`;
+  const res = () => {
+    const s = CP.statsFiche(f);
+    $('#martRes').innerHTML = `
+    <div class="tot"><div class="stat"><span>Prélèvement G futaie</span><b>${fmtF(s.prelGf)}</b></div><div class="stat"><span>% du capital</span><b>${fmt(s.prelPctCapital, 1)} %</b></div><div class="stat"><span>G futaie après</span><b>${fmtF(s.apresGf)}</b></div></div>
+    <div class="card scroll" style="margin-top:12px"><table><thead><tr><th>Après coupe</th>${CL.map(c => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${ESS.map(e => `<tr><td>${e}</td>${s.apres[e].map(v => `<td>${fmtF(v)}</td>`).join('')}<td><b>${fmtF(s.apres[e].reduce((a, b) => a + b, 0))}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td>${s.apresCl.map(v => `<td>${fmtF(v)}</td>`).join('')}<td>${fmtF(s.apresGf)}</td></tr><tr><td>Taillis</td><td colspan="4">${fmtF(s.apresT)}</td></tr></tfoot></table></div>
+    ${s.apresCl.some(v => v < -1e-9) ? '<p class="small" style="color:var(--danger)">Attention : un prélèvement dépasse le capital mesuré.</p>' : ''}`;
+  };
+  res();
+  el.querySelectorAll('input[data-pe]').forEach(i => i.addEventListener('input', () => {
+    const v = i.value === '' ? null : Math.max(0, Number(i.value));
+    if (i.dataset.pe === 'taillis') f.prelevTaillis = v; else f.prelev[i.dataset.pe][+i.dataset.pi] = v;
+    sauver('fiches', f); res();
+  }));
+}
+function panelNotes(el) {
+  const f = S.fiche;
+  el.innerHTML = [['commentaires', 'Commentaires'], ['regeneration', 'Régénération'], ['travaux', 'Travaux']].map(([k, t]) => `<label class="f" style="margin-bottom:10px">${t}<textarea data-champ="${k}">${esc(f[k])}</textarea></label>`).join('');
+}
+async function exportExcel() {
+  try {
+    const bytes = await CP.exporterExcel(JSZip, b64ToBytes(self.MODELE_DIAG_G), S.fiche);
+    await telecharger(CP.nomFichierFiche(S.fiche), new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  } catch (e) { toast('Export impossible : ' + e.message); }
+}
+function menuFiche() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Fiche parcelle ${esc(S.fiche.parcelle || '?')}</h3><div class="list">
+  <button class="btn" data-m="exportExcel">Exporter en Excel</button><button class="btn" data-m="dupliquer">Dupliquer (nouvelle parcelle, même forêt)</button><button class="btn danger" data-m="supprimer">Supprimer la fiche</button><button class="btn" data-m="">Fermer</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
+    if (a === 'exportExcel') exportExcel();
+    if (a === 'dupliquer') { const n = CP.nouvelleFiche(); n.foret = S.fiche.foret; S.fiches.push(n); await DB.put('fiches', n); S.fiche = n; S.onglet = 'placettes'; S.pIdx = 0; vueFiche(); toast('Nouvelle fiche créée dans ' + n.foret); }
+    if (a === 'supprimer' && await confirmer('Supprimer cette fiche ?', 'La fiche de la parcelle ' + (S.fiche.parcelle || '?') + ' sera effacée de cet appareil.', 'Supprimer')) {
+      await supprimer('fiches', S.fiche.id); S.fiches = S.fiches.filter(x => x.id !== S.fiche.id); S.fiche = null; go('fiches');
+    }
+  });
+  $('#layer').appendChild(m);
+}
+
+/* ================= CLOISOS : LISTE ================= */
+function vueCloisos() {
+  barre('Cloisos', S.cloisos.length + ' projet' + (S.cloisos.length > 1 ? 's' : ''), true);
+  const ps = S.cloisos.slice().sort((a, b) => (a.foret || '').localeCompare(b.foret || '', 'fr') || String(a.parcelle).localeCompare(String(b.parcelle), 'fr', { numeric: true }));
+  let html = '';
+  if (!ps.length) html += `<div class="empty"><svg viewBox="0 0 120 80"><g stroke="var(--paint)" stroke-width="5" stroke-linecap="round"><path d="M10 66 L110 36"/><path d="M10 46 L110 16"/></g></svg>Aucun projet.<br>Touchez <b>+</b> et choisissez le zip de la couche exportée de Relevé (.shp, .shx, .dbf, .prj).</div>`;
+  html += '<div class="list">' + ps.map(p => `<button class="item" data-act="ouvrirProjet" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.foret ? p.foret + ' · ' : '')}Parcelle ${esc(p.parcelle || '?')}</b><span class="pill">${p.lignes.length} cloisos</span><span class="pill">${p.plan ? 'plan ✓' : 'sans plan'}</span></span><span class="muted small">${esc(new Date(p.modifie).toLocaleDateString('fr-FR'))}</span></button>`).join('') + '</div>';
+  html += '<button class="fab" data-act="nouveauProjet" aria-label="Importer une couche Relevé">+</button>';
+  $('#app').innerHTML = html;
+}
+async function nouveauProjet() {
+  const file = await choisirFichier('.zip,application/zip');
+  if (!file) return;
+  try {
+    const r = await CP.lireZipSHP(JSZip, await file.arrayBuffer());
+    if (!CP.prjEstMetrique(r.prj)) toast('Attention : la couche n\'est pas en Lambert 93, les distances peuvent être fausses.');
+    const m = r.nom.match(/(\d{3,5})(?!.*\d)/);
+    const p = { id: uid('c'), nom: r.nom, foret: '', parcelle: m ? m[1] : '', prj: r.prj, lignes: r.lignes.map(l => ({ ...l, mode: CP.analyserLigne(l.pts).modeConseille })), parallele: false, plan: null, T: null, numeros: true, brut: true, cree: Date.now(), modifie: Date.now() };
+    S.cloisos.push(p); await DB.put('cloisos', p); ouvrirProjet(p.id);
+    toast(r.lignes.length + ' cloisos importés');
+  } catch (e) { toast('Import impossible : ' + e.message); }
+}
+
+/* ================= CLOISOS : PROJET ================= */
+const V = { z: 1, x: 0, y: 0 }; // vue écran
+let planImg = null, planDims = null, planK = 1, outil = 'vue', pts2 = [], cv = null, roStage = null;
+function analyserProjet(p) { p.lignes.forEach(l => (l.analyse = CP.analyserLigne(l.pts))); }
+function domProjet(p) { return CP.angleDominant(p.lignes); }
+function geomsProjet(p) {
+  const dom = domProjet(p);
+  return p.lignes.map(l => ({ l, g: CP.geometrie(l, p.parallele ? CP.angleParallelePour(l, dom) : null) })).filter(x => x.g);
+}
+async function ouvrirProjet(id) {
+  const p = S.cloisos.find(x => x.id === id); if (!p) return;
+  S.projet = p; analyserProjet(p); planImg = null; planDims = null; outil = 'vue'; pts2 = [];
+  S.vue = 'projet'; vueProjet();
+  if (p.plan) await chargerPlan(p);
+  initT(p); ajusterVue(); dessiner();
+}
+function statsProjet(p) {
+  const dom = domProjet(p); const g = geomsProjet(p);
+  const tot = g.reduce((a, x) => a + CP.longueur(x.g), 0);
+  const ent = CP.entraxes(p.lignes, dom);
+  return { n: g.length, tot, entraxe: CP.mediane(ent), nEnt: ent.length, dom };
+}
+function vueProjet() {
+  const p = S.projet;
+  barre((p.foret ? p.foret + ' · ' : '') + 'Parcelle ' + (p.parcelle || '?'), p.nom, true, `<button data-act="menuProjet" aria-label="Actions">&#8942;</button>`);
+  const st = statsProjet(p);
+  $('#app').innerHTML = `
+  <div class="side">
+   <div class="colL">
+    <div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <label class="f">Forêt<input type="text" data-pchamp="foret" value="${esc(p.foret)}"></label>
+      <label class="f">Parcelle<input type="text" data-pchamp="parcelle" value="${esc(p.parcelle)}"></label>
+    </div>
+    <div class="tot" id="pstats">${statsHTML(st)}</div>
+    <label class="check"><input type="checkbox" data-act="parallele" ${p.parallele ? 'checked' : ''}> Rendre parallèles les cloisos droits proches de l'axe dominant</label>
+    <h3>Cloisos <span class="muted small">(mode conseillé déjà choisi)</span></h3>
+    <div id="lignes">${p.lignes.map(lgnHTML).join('')}</div>
+   </div>
+   <div>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn" data-act="choisirPlan">${p.plan ? 'Changer de plan' : 'Ajouter le plan vierge (PDF ou scan)'}</button>
+      ${p.plan && p.plan.type === 'pdf' && p.plan.nbPages > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:6px">Page <select data-act="page" style="width:auto">${Array.from({ length: p.plan.nbPages }, (_, i) => `<option value="${i + 1}" ${p.plan.page === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
+    </div>
+    <div class="stage" id="stage"><canvas id="cv"></canvas><div class="hint hide" id="hint"></div></div>
+    <div class="tools" role="group" aria-label="Outil">
+      <button data-act="outil" data-v="vue" class="${outil === 'vue' ? 'on' : ''}">Vue</button>
+      <button data-act="outil" data-v="caler" class="${outil === 'caler' ? 'on' : ''}">Caler</button>
+      <button data-act="outil" data-v="2pts" class="${outil === '2pts' ? 'on' : ''}">Calage 2 pts</button>
+      <button data-act="outil" data-v="couper" class="${outil === 'couper' ? 'on' : ''}">Couper</button>
+    </div>
+    <div class="nudge" aria-label="Réglage fin des cloisos">
+      <button data-act="nudge" data-v="g" aria-label="Gauche">&#8592;</button><button data-act="nudge" data-v="h" aria-label="Haut">&#8593;</button><button data-act="nudge" data-v="b" aria-label="Bas">&#8595;</button><button data-act="nudge" data-v="d" aria-label="Droite">&#8594;</button>
+      <button data-act="nudge" data-v="rg" aria-label="Tourner à gauche">&#8634;</button><button data-act="nudge" data-v="rd" aria-label="Tourner à droite">&#8635;</button>
+      <button data-act="nudge" data-v="s-" aria-label="Rétrécir">−</button><button data-act="nudge" data-v="s+" aria-label="Agrandir">+</button>
+      <button data-act="ajusterVue" style="grid-column:span 4;font-size:15px">Recentrer la vue</button>
+    </div>
+    <div class="fields" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))">
+      ${p.plan && p.plan.type === 'pdf' ? `<label class="f">Échelle du plan 1/…<input type="number" inputmode="numeric" data-act="echelle" placeholder="ex. 3000" value="${p.plan.den ?? ''}"></label>` : ''}
+      <div class="small muted" id="echAct" style="align-self:end;padding-bottom:10px"></div>
+    </div>
+    <label class="check"><input type="checkbox" data-act="verrou" ${p.plan?.verrou ? 'checked' : ''} ${p.plan && p.plan.type === 'pdf' && p.plan.den ? '' : 'disabled'}> Verrouiller la taille (échelle sûre)</label>
+    <div class="row"><label class="check"><input type="checkbox" data-act="numeros" ${p.numeros ? 'checked' : ''}> Numéros</label><label class="check"><input type="checkbox" data-act="brut" ${p.brut ? 'checked' : ''}> Trace GPS d'origine</label></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-act="raccorder" ${p.plan ? '' : 'disabled'}>Raccorder aux limites</button>${p.lignes.some(l => l.ext && (l.ext[0] || l.ext[1])) ? '<button class="btn" data-act="annulerRaccord">Annuler le raccord</button>' : ''}</div>
+    <p class="small muted" style="margin:6px 0 0">Après le calage : prolonge ou raccourcit chaque bout de cloiso jusqu'à la limite dessinée sur le plan ou jusqu'au cloiso voisin (40 m au plus).</p>
+    <div class="row" style="margin-top:8px"><button class="btn paint" data-act="exportPDF" ${p.plan ? '' : 'disabled'}>Exporter le plan tamponné (PDF)</button><button class="btn" data-act="exportSHP">Exporter les cloisos (SHP)</button></div>
+   </div>
+  </div>`;
+  initCanvas();
+}
+function statsHTML(st) {
+  return `<div class="stat"><span>Cloisos</span><b>${st.n}</b></div><div class="stat"><span>Longueur totale</span><b>${fmt(st.tot, 0)} <small>m</small></b></div><div class="stat"><span>Entraxe médian</span><b>${st.entraxe ? fmt(st.entraxe, 0) + ' <small>m</small>' : '–'}</b></div>`;
+}
+function lgnHTML(l) {
+  const a = l.analyse;
+  return `<div class="lgn" data-lid="${l.id}"><span class="no ${l.mode === 'droit' ? 'dr' : ''}">${esc(l.numero)}</span><span class="small"><b>${fmt(l.mode === 'droit' ? a.longueurDroite : a.longueurBrute, 0)} m</b> <span class="muted">· écart GPS ${fmt(a.rms, 1)} m · ${Math.round(a.frac * 100)} % des points sur la droite</span></span>
+  <div class="seg">${[['droit', 'Droit'], ['lisse', 'Lissé'], ['brut', 'Brut'], ['masque', 'Masqué']].map(([k, t]) => `<button class="${l.mode === k ? 'on' : ''}" data-act="lmode" data-lid="${l.id}" data-v="${k}">${t}</button>`).join('')}</div></div>`;
+}
+function majStatsProjet() { const el = $('#pstats'); if (el) el.innerHTML = statsHTML(statsProjet(S.projet)); }
+
+async function chargerPlan(p) {
+  try {
+    const rec = await DB.get('fichiers', p.plan.fichierId);
+    if (!rec) { toast('Plan introuvable sur cet appareil'); return; }
+    if (p.plan.type === 'pdf') {
+      const lib = await chargerPdfjs();
+      const doc = await lib.getDocument({ data: new Uint8Array(await rec.blob.arrayBuffer()) }).promise;
+      p.plan.nbPages = doc.numPages; if (!p.plan.page || p.plan.page > doc.numPages) p.plan.page = 1;
+      const page = await doc.getPage(p.plan.page);
+      const v1 = page.getViewport({ scale: 1 });
+      planK = Math.min(3, 2400 / Math.max(v1.width, v1.height));
+      const vp = page.getViewport({ scale: planK });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      planImg = c; planDims = { w: v1.width, h: v1.height, rot: page.rotate || 0 };
+    } else {
+      const bmp = await createImageBitmap(rec.blob);
+      planK = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * planK); c.height = Math.round(bmp.height * planK);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      planImg = c; planDims = { w: bmp.width, h: bmp.height, rot: 0 };
+    }
+  } catch (e) { toast('Lecture du plan impossible : ' + e.message); planImg = null; planDims = null; }
+}
+function boiteMonde(p) {
+  const all = p.lignes.flatMap(l => l.pts);
+  const xs = all.map(q => q[0]), ys = all.map(q => q[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+function initT(p) {
+  if (p.T) return;
+  const b = boiteMonde(p); const ox = (b.x0 + b.x1) / 2, oy = (b.y0 + b.y1) / 2;
+  const W = planDims ? planDims.w : 600, H = planDims ? planDims.h : 800;
+  let s = 0.6 * Math.min(W / Math.max(1, b.x1 - b.x0), H / Math.max(1, b.y1 - b.y0));
+  if (planDims && p.plan?.type === 'pdf' && p.plan.den) s = CP.pxParMetre(p.plan.den, 1);
+  p.T = { ox, oy, s, rot: 0, tx: W / 2, ty: H / 2 };
+}
+function boiteU() { // ce qui doit tenir à l'écran, en unités plan
+  const p = S.projet;
+  if (planDims) return { x0: 0, y0: 0, x1: planDims.w, y1: planDims.h };
+  const us = geomsProjet(p).flatMap(x => x.g.map(w => CP.appliquer(p.T, w)));
+  if (!us.length) return { x0: 0, y0: 0, x1: 100, y1: 100 };
+  return { x0: Math.min(...us.map(u => u[0])), y0: Math.min(...us.map(u => u[1])), x1: Math.max(...us.map(u => u[0])), y1: Math.max(...us.map(u => u[1])) };
+}
+function ajusterVue() {
+  if (!cv) return; const r = cv.getBoundingClientRect(); const b = boiteU();
+  const m = 16; V.z = Math.min((r.width - 2 * m) / Math.max(1, b.x1 - b.x0), (r.height - 2 * m) / Math.max(1, b.y1 - b.y0));
+  V.x = (r.width - (b.x1 - b.x0) * V.z) / 2 - b.x0 * V.z; V.y = (r.height - (b.y1 - b.y0) * V.z) / 2 - b.y0 * V.z;
+  dessiner();
+}
+function initCanvas() {
+  cv = $('#cv'); const stage = $('#stage');
+  roStage?.disconnect(); roStage = new ResizeObserver(() => dessiner()); roStage.observe(stage);
+  const ptrs = new Map(); let prev = null, down = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const geste = () => { const a = [...ptrs.values()]; if (a.length === 1) return { c: a[0], d: 0, ang: 0, n: 1 }; const [p, q] = a; return { c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: Math.atan2(q[1] - p[1], q[0] - p[0]), n: 2 }; };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, pos(e)); prev = geste(); down = { p: pos(e), t: Date.now(), moved: false }; };
+  cv.onpointermove = e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, pos(e)); const g = geste();
+    if (!prev || prev.n !== g.n) { prev = g; return; }
+    if (down && Math.hypot(pos(e)[0] - down.p[0], pos(e)[1] - down.p[1]) > 6) down.moved = true;
+    const ratio = g.n === 2 && prev.d ? g.d / prev.d : 1, dAng = g.n === 2 ? g.ang - prev.ang : 0;
+    const T = S.projet.T;
+    if (outil === 'caler') {
+      const cu0 = [(prev.c[0] - V.x) / V.z, (prev.c[1] - V.y) / V.z], cu1 = [(g.c[0] - V.x) / V.z, (g.c[1] - V.y) / V.z];
+      const ds = S.projet.plan?.verrou ? 1 : ratio; const c = Math.cos(dAng), s = Math.sin(dAng);
+      const dx = T.tx - cu0[0], dy = T.ty - cu0[1];
+      T.s *= ds; T.rot += dAng; T.tx = cu1[0] + ds * (c * dx - s * dy); T.ty = cu1[1] + ds * (s * dx + c * dy);
+    } else {
+      const pu = [(prev.c[0] - V.x) / V.z, (prev.c[1] - V.y) / V.z];
+      V.z = Math.min(200, Math.max(0.01, V.z * ratio)); V.x = g.c[0] - pu[0] * V.z; V.y = g.c[1] - pu[1] * V.z;
+    }
+    prev = g; dessiner();
+  };
+  const fin = e => {
+    ptrs.delete(e.pointerId); prev = ptrs.size ? geste() : null;
+    if (down && !down.moved && Date.now() - down.t < 450 && !ptrs.size) { if (outil === '2pts') tap2pts(pos(e)); else if (outil === 'couper') tapCouper(pos(e)); }
+    if (!ptrs.size) { if (outil === 'caler') sauver('cloisos', S.projet); down = null; }
+  };
+  cv.onpointerup = fin; cv.onpointercancel = fin;
+  cv.onwheel = e => { e.preventDefault(); const c = pos(e); const pu = [(c[0] - V.x) / V.z, (c[1] - V.y) / V.z]; V.z *= Math.exp(-e.deltaY * 0.0015); V.x = c[0] - pu[0] * V.z; V.y = c[1] - pu[1] * V.z; dessiner(); };
+  majHint();
+}
+function majHint() {
+  const h = $('#hint'); if (!h) return;
+  const msg = { caler: 'Un doigt : déplacer les cloisos. Deux doigts : tourner' + (S.projet.plan?.verrou ? '.' : ' et ajuster la taille.'),
+    '2pts': ['Touchez un point repère sur les cloisos (une extrémité, par exemple).', 'Touchez le même endroit sur le plan.', 'Touchez un 2e point repère sur les cloisos, loin du premier.', 'Touchez ce 2e endroit sur le plan.'][pts2.length] }[outil];
+  h.textContent = msg || ''; h.classList.toggle('hide', !msg);
+  const e = $('#echAct');
+  if (e) e.textContent = (planDims && S.projet.plan?.type === 'pdf') ? 'Échelle actuelle ≈ 1/' + Math.round(1000 / (S.projet.T.s * 25.4 / 72)) : '';
+}
+function tapCouper(s) {
+  const p = S.projet; let best = null, bd = 26;
+  p.lignes.forEach(l => { if (l.mode === 'masque') return; l.pts.forEach((w, k) => { if (k < 2 || k > l.pts.length - 3) return; const q = CP.appliquer(p.T, w); const d = Math.hypot(q[0] * V.z + V.x - s[0], q[1] * V.z + V.y - s[1]); if (d < bd) { bd = d; best = { l, k }; } }); });
+  if (!best) return toast('Touchez plus près d\'un cloiso (pas à ses bouts).');
+  const { l, k } = best; const reste = l.pts.slice(k);
+  l.pts = l.pts.slice(0, k + 1); l.ext = null; l.analyse = CP.analyserLigne(l.pts);
+  const n = { id: Math.max(...p.lignes.map(x => x.id)) + 1, numero: l.numero + 'b', obs: '', pts: reste, ext: null };
+  n.analyse = CP.analyserLigne(n.pts); n.mode = n.analyse.modeConseille; l.mode = l.analyse.modeConseille;
+  p.lignes.splice(p.lignes.indexOf(l) + 1, 0, n);
+  sauver('cloisos', p); outil = 'vue'; vueProjet(); dessiner();
+  toast('Cloiso ' + l.numero + ' coupé en ' + l.numero + ' et ' + n.numero + '.');
+}
+function tap2pts(s) {
+  const p = S.projet, u = [(s[0] - V.x) / V.z, (s[1] - V.y) / V.z];
+  if (pts2.length % 2 === 0) { // point sur les cloisos : on s'accroche au sommet le plus proche
+    let best = null, bd = 28;
+    geomsProjet(p).forEach(x => x.g.forEach(w => { const q = CP.appliquer(p.T, w); const d = Math.hypot(q[0] * V.z + V.x - s[0], q[1] * V.z + V.y - s[1]); if (d < bd) { bd = d; best = w; } }));
+    pts2.push(best || CP.inverser(p.T, u));
+  } else pts2.push(u);
+  if (pts2.length === 4) {
+    const [w1, p1, w2, p2] = pts2;
+    if (Math.hypot(w2[0] - w1[0], w2[1] - w1[1]) < 5) { toast('Les deux repères sont trop proches, recommencez.'); pts2 = []; }
+    else { p.T = CP.calage2Points(p.T, w1, w2, p1, p2); if (p.plan?.verrou) { p.plan.verrou = false; toast('Calage fait (verrou de taille retiré).'); } else toast('Calage fait. Affinez avec Caler si besoin.'); sauver('cloisos', p); pts2 = []; outil = 'vue'; document.querySelectorAll('.tools button').forEach(b => b.classList.toggle('on', b.dataset.v === 'vue')); }
+  }
+  majHint(); dessiner();
+}
+function dessiner() {
+  if (!cv || !S.projet) return;
+  const p = S.projet, dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr * V.z, 0, 0, dpr * V.z, dpr * V.x, dpr * V.y);
+  if (planImg) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(planImg, 0, 0, planDims.w, planDims.h); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1 / V.z; ctx.strokeRect(0, 0, planDims.w, planDims.h); }
+  const T = p.T, lw = 1 / V.z;
+  if (p.brut) { ctx.strokeStyle = 'rgba(90,110,100,.55)'; ctx.lineWidth = 1.2 * lw; p.lignes.forEach(l => { if (l.mode === 'masque') return; ctx.beginPath(); l.pts.forEach((w, i) => { const u = CP.appliquer(T, w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); }); ctx.stroke(); }); }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  geomsProjet(p).forEach(({ l, g }) => {
+    ctx.strokeStyle = l.mode === 'droit' ? '#e8461a' : '#1f6fd1'; ctx.lineWidth = 2.6 * lw; ctx.beginPath();
+    g.forEach((w, i) => { const u = CP.appliquer(T, w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); }); ctx.stroke();
+    if (p.numeros) { const u = CP.appliquer(T, g[0]); ctx.font = `700 ${12 * lw}px system-ui,sans-serif`; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * lw; ctx.strokeText(l.numero, u[0] + 4 * lw, u[1] - 4 * lw); ctx.fillStyle = '#14211a'; ctx.fillText(l.numero, u[0] + 4 * lw, u[1] - 4 * lw); }
+  });
+  pts2.forEach((q, i) => { const u = i % 2 === 0 ? CP.appliquer(T, q) : q; ctx.fillStyle = i % 2 === 0 ? '#e8461a' : '#173d2b'; ctx.beginPath(); ctx.arc(u[0], u[1], 7 * lw, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${10 * lw}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String((i >> 1) + 1), u[0], u[1]); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
+  majHint();
+}
+function centreCloisosU(p) { const b = boiteMonde(p); return CP.appliquer(p.T, [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]); }
+function nudge(v) {
+  const p = S.projet, T = p.T, step = 3 / V.z;
+  const autour = (ds, da) => { const c = centreCloisosU(p), co = Math.cos(da), si = Math.sin(da), dx = T.tx - c[0], dy = T.ty - c[1]; T.s *= ds; T.rot += da; T.tx = c[0] + ds * (co * dx - si * dy); T.ty = c[1] + ds * (si * dx + co * dy); };
+  if (v === 'g') T.tx -= step; if (v === 'd') T.tx += step; if (v === 'h') T.ty -= step; if (v === 'b') T.ty += step;
+  if (v === 'rg') autour(1, -0.2 * Math.PI / 180); if (v === 'rd') autour(1, 0.2 * Math.PI / 180);
+  if (v === 's-' || v === 's+') { if (p.plan?.verrou) { toast('Taille verrouillée par l\'échelle'); return; } autour(v === 's+' ? 1.004 : 1 / 1.004, 0); }
+  sauver('cloisos', p); dessiner();
+}
+async function choisirPlan() {
+  const f = await choisirFichier('application/pdf,image/*,.pdf');
+  if (!f) return;
+  const p = S.projet; const type = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : 'image';
+  const fid = uid('p'); await DB.put('fichiers', { id: fid, nom: f.name, blob: f, cree: Date.now() });
+  if (p.plan?.fichierId) DB.del('fichiers', p.plan.fichierId).catch(() => {});
+  const m = f.name.match(/1\s*[:/]\s*(\d{3,6})/);
+  p.plan = { fichierId: fid, type, nomFichier: f.name, page: 1, nbPages: 1, den: m ? +m[1] : null, verrou: false };
+  p.T = null; await chargerPlan(p);
+  // une page par parcelle : on cherche la page dont le texte… (plans scannés : pas de texte) → l'utilisateur choisit la page
+  initT(p); sauver('cloisos', p); vueProjet(); ajusterVue();
+  toast(type === 'pdf' && p.plan.nbPages > 1 ? 'Plan chargé : choisissez la page de la parcelle.' : 'Plan chargé. Calez les cloisos dessus.');
+}
+async function exportPDF() {
+  const p = S.projet; if (!p.plan || !planDims) return;
+  try {
+    toast('Préparation du PDF…'); await chargerScript('lib/pdf-lib.js');
+    const { PDFDocument, rgb, StandardFonts } = PDFLib;
+    const rec = await DB.get('fichiers', p.plan.fichierId);
+    const out = await PDFDocument.create(); let page, toPdf;
+    if (p.plan.type === 'pdf') {
+      const src = await PDFDocument.load(await rec.blob.arrayBuffer(), { ignoreEncryption: true });
+      [page] = await out.copyPages(src, [p.plan.page - 1]); out.addPage(page);
+      const mb = page.getMediaBox(); const rot = (page.getRotation().angle || 0) % 360;
+      if (rot) toast('Page tournée dans le PDF : vérifiez le résultat.');
+      toPdf = u => [mb.x + u[0], mb.y + mb.height - u[1]];
+    } else {
+      const bytes = new Uint8Array(await rec.blob.arrayBuffer());
+      const img = /png/i.test(rec.blob.type) || /\.png$/i.test(rec.nom) ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+      const k = 72 / 150; page = out.addPage([planDims.w * k, planDims.h * k]); page.drawImage(img, { x: 0, y: 0, width: planDims.w * k, height: planDims.h * k });
+      toPdf = u => [u[0] * k, (planDims.h - u[1]) * k];
+    }
+    const font = await out.embedFont(StandardFonts.HelveticaBold);
+    const col = rgb(0.86, 0.2, 0.06);
+    geomsProjet(p).forEach(({ l, g }) => {
+      for (let i = 0; i < g.length - 1; i++) { const a = toPdf(CP.appliquer(p.T, g[i])), b = toPdf(CP.appliquer(p.T, g[i + 1])); page.drawLine({ start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] }, thickness: 1.3, color: col, lineCap: 1 }); }
+      if (p.numeros) { const a = toPdf(CP.appliquer(p.T, g[0])); page.drawText(String(l.numero), { x: a[0] + 2, y: a[1] + 2, size: 6.5, font, color: rgb(0.08, 0.13, 0.1) }); }
+    });
+    const nom = `Cloisos_${(p.foret || '').replace(/[\\/:*?"<>|]+/g, '-')}_${p.parcelle || 'parcelle'}.pdf`.replace(/_+/g, '_');
+    out.setTitle('Cloisos parcelle ' + (p.parcelle || '')); out.setProducer('Centre Pro ' + VERSION);
+    await telecharger(nom, new Blob([await out.save()], { type: 'application/pdf' }));
+  } catch (e) { toast('Export PDF impossible : ' + e.message); }
+}
+async function exportSHP() {
+  const p = S.projet;
+  try {
+    const lignes = geomsProjet(p).map(({ l, g }) => ({ numero: l.numero, mode: l.mode, pts: g }));
+    if (!lignes.length) return toast('Aucun cloiso à exporter');
+    const f = CP.ecrireSHP(lignes, p.prj); const base = `cloisos_${p.parcelle || 'parcelle'}_redresses`;
+    const z = new JSZip(); ['shp', 'shx', 'dbf', 'prj', 'cpg'].forEach(k => z.file(base + '.' + k, f[k]));
+    await telecharger(base + '.zip', await z.generateAsync({ type: 'blob' }));
+  } catch (e) { toast('Export SHP impossible : ' + e.message); }
+}
+function raccorderProjet() {
+  const p = S.projet; if (!planImg) return toast('Ajoutez d\'abord le plan vierge.');
+  const Wd = planImg.width, Hd = planImg.height, data = planImg.getContext('2d').getImageData(0, 0, Wd, Hd).data;
+  const sombre = (x, y) => { if (x < 0 || y < 0 || x >= Wd || y >= Hd) return false; const i = (y * Wd + x) * 4; return 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2] < 150; };
+  const estSombre = w => { const u = CP.appliquer(p.T, w); const x = Math.round(u[0] * planK), y = Math.round(u[1] * planK); return sombre(x, y) || sombre(x + 1, y) || sombre(x, y + 1); };
+  const dom = domProjet(p);
+  const items = p.lignes.map(l => ({ id: l.id, g: CP.geometrieBase(l, p.parallele ? CP.angleParallelePour(l, dom) : null) })).filter(x => x.g);
+  const res = CP.raccorder(items, estSombre, { maxM: 40, backM: 8, pas: 0.25 });
+  let n = 0; p.lignes.forEach(l => { l.ext = res[l.id] || null; if (l.ext && (l.ext[0] || l.ext[1])) n++; });
+  sauver('cloisos', p); vueProjet(); dessiner(); majStatsProjet();
+  toast(n + ' cloisos raccordés. Vérifiez les bouts, et passez un cloiso en Masqué si besoin.');
+}
+function menuProjet() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Projet cloisos</h3><div class="list">
+  <button class="btn" data-m="modesConseilles">Remettre les modes conseillés</button><button class="btn" data-m="recaler">Recommencer le calage</button><button class="btn danger" data-m="supprimer">Supprimer le projet</button><button class="btn" data-m="">Fermer</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m; const p = S.projet;
+    if (a === 'modesConseilles') { p.lignes.forEach(l => (l.mode = l.analyse.modeConseille)); sauver('cloisos', p); vueProjet(); ajusterVue(); }
+    if (a === 'recaler') { p.T = null; initT(p); sauver('cloisos', p); ajusterVue(); }
+    if (a === 'supprimer' && await confirmer('Supprimer ce projet ?', 'Les cloisos et le plan de ce projet seront effacés de cet appareil.', 'Supprimer')) {
+      if (p.plan?.fichierId) DB.del('fichiers', p.plan.fichierId).catch(() => {});
+      await supprimer('cloisos', p.id); S.cloisos = S.cloisos.filter(x => x.id !== p.id); S.projet = null; go('cloisos');
+    }
+  });
+  $('#layer').appendChild(m);
+}
+
+/* ================= COMPTE ET SYNCHRO ================= */
+const CFG = self.CP_CONFIG || {};
+const Sync = (() => {
+  let B = null, user = null, enCours = false, encore = false, timer = null;
+  const etat = { texte: '', erreur: '', derniere: null };
+  const okDomaine = u => !CFG.domaine || (u?.email || '').toLowerCase().endsWith('@' + CFG.domaine);
+  const pret = () => B && user && user.emailVerified && okDomaine(user);
+  const CHUNK = 700000;
+  async function init() {
+    if (self.CPFirebaseMock) B = self.CPFirebaseMock;
+    else if (CFG.firebase) { try { await chargerScript('lib/firebase-sync.js'); B = self.CPFirebase; B.init(CFG.firebase); } catch (e) { etat.erreur = 'Module de synchro indisponible'; return; } }
+    else return;
+    B.onAuth(u => { user = u; majCompte(); if (pret()) lancer(); });
+    window.addEventListener('online', () => lancer());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lancer(); });
+  }
+  function plusTard() { if (!pret()) return; clearTimeout(timer); timer = setTimeout(lancer, 4000); }
+  async function lancer() {
+    if (!pret()) return;
+    if (enCours) { encore = true; return; }
+    if (navigator.onLine === false) { etat.texte = 'Hors ligne : la synchro se fera au retour du réseau'; majCompte(); return; }
+    enCours = true; etat.texte = 'Synchro en cours…'; etat.erreur = ''; majCompte();
+    try {
+      const mid = 'sync_' + user.uid;
+      const meta = (await DB.get('meta', mid)) || { id: mid, push: 0, pull: 0 };
+      const debut = Date.now(); let recus = 0;
+      // 1) envoi de ce qui a changé ici
+      for (const st of ['fiches', 'cloisos']) {
+        for (const x of (await DB.all(st)) || []) {
+          if ((x.modifie || 0) <= meta.push) continue;
+          await B.ecrire(st, x.id, { json: x.supprime ? '' : JSON.stringify(nettoyer(x)), modifie: x.modifie || debut, supprime: !!x.supprime });
+        }
+      }
+      for (const f of (await DB.all('fichiers')) || []) {
+        if (f.syncOK) continue;
+        const octets = new Uint8Array(await f.blob.arrayBuffer()); const n = Math.max(1, Math.ceil(octets.length / CHUNK)); const t = Date.now();
+        for (let k = 0; k < n; k++) await B.ecrire('fichiers', f.id + '_' + k, { parent: f.id, k, n, nom: f.nom || '', type: f.blob.type || '', octets: octets.subarray(k * CHUNK, (k + 1) * CHUNK), modifie: t });
+        await DB.put('fichiers', { ...f, syncOK: true });
+      }
+      meta.push = debut;
+      // 2) réception de ce qui a changé ailleurs (marge de 10 min pour les horloges décalées)
+      const depuis = Math.max(0, meta.pull - 600000); let maxVu = meta.pull;
+      for (const st of ['fiches', 'cloisos']) {
+        for (const d of await B.lireDepuis(st, depuis)) {
+          maxVu = Math.max(maxVu, d.modifie || 0);
+          const loc = await DB.get(st, d.id);
+          if (loc && (loc.modifie || 0) >= (d.modifie || 0)) continue;
+          await DB.put(st, d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : { ...JSON.parse(d.json), modifie: d.modifie });
+          recus++;
+        }
+      }
+      const morceaux = {};
+      for (const d of await B.lireDepuis('fichiers', depuis)) { maxVu = Math.max(maxVu, d.modifie || 0); (morceaux[d.parent] ||= []).push(d); }
+      for (const [pid, ms] of Object.entries(morceaux)) {
+        if (await DB.get('fichiers', pid)) continue;
+        if (ms.length < ms[0].n) continue; // morceaux incomplets : on réessaiera
+        ms.sort((a, b) => a.k - b.k);
+        await DB.put('fichiers', { id: pid, nom: ms[0].nom, blob: new Blob(ms.map(m => m.octets), { type: ms[0].type }), cree: ms[0].modifie, syncOK: true });
+      }
+      meta.pull = maxVu; await DB.put('meta', meta);
+      etat.derniere = new Date(); etat.texte = '';
+      if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos'].includes(S.vue)) go(S.vue); else toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); }
+    } catch (e) {
+      etat.erreur = /permission|PERMISSION/.test(e.message || e.code || '') ? 'Accès refusé par le serveur (adresse non confirmée ou hors ' + (CFG.domaine || '') + ')' : /network|unavailable|offline|fetch/i.test((e.code || '') + (e.message || '')) ? 'Pas de réseau, nouvel essai plus tard' : 'Erreur de synchro : ' + (e.message || e);
+      etat.texte = '';
+    } finally { enCours = false; majCompte(); if (encore) { encore = false; lancer(); } }
+  }
+  const msgErr = e => ({ 'auth/invalid-credential': 'Adresse ou mot de passe incorrect.', 'auth/wrong-password': 'Adresse ou mot de passe incorrect.', 'auth/user-not-found': 'Aucun compte avec cette adresse.',
+    'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse : connecte-toi.', 'auth/weak-password': 'Mot de passe trop court (6 caractères minimum).', 'auth/invalid-email': 'Adresse e-mail invalide.',
+    'auth/network-request-failed': 'Pas de réseau.', 'auth/too-many-requests': 'Trop d\'essais, réessaie dans quelques minutes.' }[e?.code] || ('Erreur : ' + (e?.message || e)));
+  function carteHTML() {
+    if (!B) return `<p class="small muted" style="margin:0">${CFG.firebase || self.CPFirebaseMock ? esc(etat.erreur || 'Chargement…') : 'Synchro pas encore configurée sur cette version.'}</p>`;
+    if (!user) return `<p class="small muted" style="margin-top:0">Connecte-toi avec ton adresse ${CFG.domaine ? '@' + esc(CFG.domaine) : ''} pour retrouver tes fiches et tes cloisos sur tous tes appareils.</p>
+      <div class="fields" style="grid-template-columns:minmax(0,1fr)"><label class="f">Adresse e-mail<input type="text" id="cEmail" inputmode="email" autocomplete="username" placeholder="prenom.nom@${esc(CFG.domaine || 'exemple.fr')}"></label>
+      <label class="f">Mot de passe<input type="password" id="cMdp" autocomplete="current-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px;width:100%"></label></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" data-act="cConnexion">Se connecter</button><button class="btn" data-act="cCreer">Créer mon compte</button><button class="btn" data-act="cOubli" style="border:0">Mot de passe oublié</button></div>`;
+    if (!user.emailVerified) return `<p style="margin-top:0">Un mail de confirmation a été envoyé à <b>${esc(user.email)}</b>. Ouvre le lien qu'il contient (regarde aussi dans les indésirables), puis touche « J'ai confirmé ».</p>
+      <div class="row"><button class="btn pri" data-act="cVerifie">J'ai confirmé</button><button class="btn" data-act="cRenvoyer">Renvoyer le mail</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
+    if (!okDomaine(user)) return `<p style="margin-top:0">Connecté avec <b>${esc(user.email)}</b>, mais seules les adresses @${esc(CFG.domaine)} peuvent synchroniser.</p><div class="row"><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
+    return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span></p>
+      <div class="row"><button class="btn pri" data-act="cSync">Synchroniser maintenant</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
+  }
+  function majCompte() { const el = $('#compte'); if (el) el.innerHTML = carteHTML(); }
+  async function action(a) {
+    const email = ($('#cEmail')?.value || '').trim(), mdp = $('#cMdp')?.value || '';
+    try {
+      if (a === 'cConnexion') { if (!email || !mdp) return toast('Remplis l\'adresse et le mot de passe.'); await B.connexion(email, mdp); }
+      if (a === 'cCreer') {
+        if (!email || !mdp) return toast('Remplis l\'adresse et le mot de passe.');
+        if (CFG.domaine && !email.toLowerCase().endsWith('@' + CFG.domaine)) return toast('Utilise ton adresse @' + CFG.domaine + '.');
+        await B.creerCompte(email, mdp); toast('Compte créé : confirme ton adresse avec le mail reçu.');
+      }
+      if (a === 'cOubli') { if (!email) return toast('Écris ton adresse e-mail d\'abord.'); await B.motDePasseOublie(email); toast('Mail de réinitialisation envoyé à ' + email); }
+      if (a === 'cVerifie') { user = await B.recharger(); majCompte(); if (user.emailVerified) { toast('Adresse confirmée, synchro lancée.'); lancer(); } else toast('Pas encore confirmée : ouvre le lien du mail.'); }
+      if (a === 'cRenvoyer') { await B.renvoyerMail(); toast('Mail renvoyé.'); }
+      if (a === 'cDeco') { await B.deconnexion(); toast('Déconnecté. Tes données restent sur cet appareil.'); }
+      if (a === 'cSync') lancer();
+    } catch (e) { toast(msgErr(e)); }
+  }
+  return { init, plusTard, lancer, carteHTML, majCompte, action, get actif() { return !!B; } };
+})();
+
+/* ================= SAUVEGARDE ================= */
+async function exportTout() {
+  const fichiers = [];
+  for (const p of S.cloisos) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
+  const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), fichiers };
+  await telecharger(`CentrePro_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+}
+async function importTout() {
+  const f = await choisirFichier('.json,application/json'); if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'centre-pro') throw new Error('ce fichier ne vient pas de Centre Pro');
+    let nf = 0, nc = 0;
+    for (const r of d.fichiers || []) await DB.put('fichiers', { id: r.id, nom: r.nom, blob: new Blob([b64ToBytes(r.b64)], { type: r.type }) });
+    for (const x of d.fiches || []) { const cur = S.fiches.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('fiches', x); nf++; } }
+    for (const x of d.cloisos || []) { const cur = S.cloisos.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('cloisos', x); nc++; } }
+    await charger(); vueAccueil(); toast(`Importé : ${nf} fiche(s), ${nc} projet(s) cloisos (le plus récent est gardé).`);
+  } catch (e) { toast('Import impossible : ' + e.message); }
+}
+
+/* ================= NAVIGATION ET ÉVÉNEMENTS ================= */
+function go(v) { S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAccueil, fiches: vueFiches, cloisos: vueCloisos })[v](); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'retour') { if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
+  else if (a === 'go') go(b.dataset.v);
+  else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
+  else if (a === 'ouvrirFiche') { S.fiche = S.fiches.find(f => f.id === b.dataset.id); S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); }
+  else if (a === 'onglet') { S.onglet = b.dataset.v; document.querySelectorAll('.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.onglet)); panel(); }
+  else if (a === 'placette') { S.pIdx = +b.dataset.i; panel(); }
+  else if (a === 'ajoutPlacette') { S.fiche.placettes.push(CP.placetteVide(S.fiche.placettes.length + 1)); S.pIdx = S.fiche.placettes.length - 1; sauver('fiches', S.fiche); panel(); }
+  else if (a === 'supprPlacette') { if (await confirmer('Supprimer la placette ' + (S.pIdx + 1) + ' ?', 'Ses valeurs seront effacées.', 'Supprimer')) { S.fiche.placettes.splice(S.pIdx, 1); S.fiche.placettes.forEach((p, i) => (p.n = i + 1)); S.pIdx = Math.max(0, S.pIdx - 1); sauver('fiches', S.fiche); panel(); } }
+  else if (a === 'mode') { S.mode = b.dataset.v; panel(); }
+  else if (a === 'cell') tapCell(b);
+  else if (a === 'exportExcel') exportExcel();
+  else if (a === 'menuFiche') menuFiche();
+  else if (a === 'nouveauProjet') nouveauProjet();
+  else if (a === 'ouvrirProjet') ouvrirProjet(b.dataset.id);
+  else if (a === 'lmode') { const l = S.projet.lignes.find(x => String(x.id) === b.dataset.lid); l.mode = b.dataset.v; const el = document.querySelector(`.lgn[data-lid="${l.id}"]`); el.outerHTML = lgnHTML(l); sauver('cloisos', S.projet); majStatsProjet(); dessiner(); }
+  else if (a === 'outil') { outil = b.dataset.v; pts2 = []; document.querySelectorAll('.tools button').forEach(t => t.classList.toggle('on', t.dataset.v === outil)); majHint(); dessiner(); }
+  else if (a === 'nudge') nudge(b.dataset.v);
+  else if (a === 'ajusterVue') ajusterVue();
+  else if (a === 'choisirPlan') choisirPlan();
+  else if (a === 'exportPDF') exportPDF();
+  else if (a === 'raccorder') raccorderProjet();
+  else if (a === 'annulerRaccord') { S.projet.lignes.forEach(l => (l.ext = null)); sauver('cloisos', S.projet); vueProjet(); dessiner(); majStatsProjet(); }
+  else if (a === 'exportSHP') exportSHP();
+  else if (a === 'menuProjet') menuProjet();
+  else if (a === 'exportTout') exportTout();
+  else if (a.startsWith('c') && ['cConnexion', 'cCreer', 'cOubli', 'cVerifie', 'cRenvoyer', 'cDeco', 'cSync'].includes(a)) Sync.action(a);
+  else if (a === 'importTout') importTout();
+});
+document.addEventListener('change', async e => {
+  const t = e.target, a = t.dataset.act, p = S.projet;
+  if (a === 'parallele') { p.parallele = t.checked; sauver('cloisos', p); majStatsProjet(); dessiner(); }
+  if (a === 'numeros') { p.numeros = t.checked; sauver('cloisos', p); dessiner(); }
+  if (a === 'brut') { p.brut = t.checked; sauver('cloisos', p); dessiner(); }
+  if (a === 'verrou') { p.plan.verrou = t.checked; sauver('cloisos', p); majHint(); }
+  if (a === 'page') { p.plan.page = +t.value; await chargerPlan(p); sauver('cloisos', p); ajusterVue(); }
+  if (a === 'echelle') {
+    const den = Number(t.value); p.plan.den = den > 0 ? den : null;
+    if (p.plan.den && planDims) { const c = centreCloisosU(p), ds = CP.pxParMetre(den, 1) / p.T.s; p.T.s *= ds; p.T.tx = c[0] + ds * (p.T.tx - c[0]); p.T.ty = c[1] + ds * (p.T.ty - c[1]); }
+    const v = document.querySelector('[data-act="verrou"]'); if (v) { v.disabled = !p.plan.den; if (!p.plan.den) { v.checked = false; p.plan.verrou = false; } }
+    sauver('cloisos', p); dessiner();
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.champ && S.fiche) {
+    const k = t.dataset.champ; S.fiche[k] = k === 'surface' ? (t.value === '' ? null : Number(t.value)) : t.value; sauver('fiches', S.fiche);
+    if (k === 'parcelle' || k === 'foret') barre('Parcelle ' + (S.fiche.parcelle || '?'), S.fiche.foret, true, `<button data-act="menuFiche" aria-label="Actions">&#8942;</button>`);
+  }
+  if (t.dataset.pchamp && S.projet) { S.projet[t.dataset.pchamp] = t.value; sauver('cloisos', S.projet); }
+});
+
+async function charger() { S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime); }
+(async () => {
+  await DB.open(); await charger(); vueAccueil(); Sync.init();
+  window.CPdebug = { S, V, CP, rafraichir: () => { vueProjet(); ajusterVue(); } };
+  try { if ('serviceWorker' in navigator && window.top === window.self && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  try { navigator.storage?.persist?.(); } catch (e) {}
+})();
+}
+</script>
+</body>
+</html>
