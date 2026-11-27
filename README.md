@@ -8,4 +8,4 @@ Appli web de terrain pour l'ONF, utilisable hors ligne et installable depuis Chr
 
 Adresse : https://lekiwish1.github.io/Centre-Pro/
 
-Version 1.1.1
+Version 1.1.2

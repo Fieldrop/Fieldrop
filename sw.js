@@ -1,5 +1,5 @@
 /* Centre Pro — mise en cache pour marcher sans réseau */
-const CACHE = 'centre-pro-1.1.1';
+const CACHE = 'centre-pro-1.1.2';
 const FICHIERS = ['./', 'index.html', 'core.js', 'config.js', 'lib/firebase-sync.js', 'modele.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png',
   'lib/jszip.js', 'lib/pdf-lib.js', 'lib/pdf.js', 'lib/pdf.worker.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())));
