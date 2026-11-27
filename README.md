@@ -6,6 +6,6 @@ Appli web de terrain pour l'ONF, utilisable hors ligne et installable depuis Chr
 - **Cloisos** : import de la couche Relevé (zip SHP), redressement, calage sur le plan vierge, raccord aux limites, export PDF tamponné et SHP Lambert 93.
 - **Synchro** : compte @onf.fr (Firebase), chacun ne voit que ses données.
 
-Adresse : https://lekiwish1.github.io/centre-pro/
+Adresse : https://lekiwish1.github.io/Centre-Pro/
 
 Version 1.1.0
