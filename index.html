@@ -138,13 +138,13 @@ tfoot td{font-weight:800}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.2.0"></script>
-<script src="modele.js?v=1.2.0"></script>
-<script src="core.js?v=1.2.0"></script>
-<script src="config.js?v=1.2.0"></script>
+<script src="lib/jszip.js?v=1.2.1"></script>
+<script src="modele.js?v=1.2.1"></script>
+<script src="core.js?v=1.2.1"></script>
+<script src="config.js?v=1.2.1"></script>
 <script>
 {
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });

@@ -4,7 +4,7 @@
   const ESS = ['CHE', 'HET', 'AF', 'AR'];
   const ESS_NOM = { CHE: 'Chêne', HET: 'Hêtre', AF: 'Autres feuillus', AR: 'Résineux' };
   const CL = ['PB', 'BM', 'GB'];
-  const MAX_PLACETTES = 10;
+  const MAX_PLACETTES = 20;
 
   /* ---------- Fiches relascopiques ---------- */
   const zero3 = () => [0, 0, 0];
