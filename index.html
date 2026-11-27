@@ -143,7 +143,7 @@ tfoot td{font-weight:800}
 <script src="config.js"></script>
 <script>
 {
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
@@ -771,7 +771,11 @@ const Sync = (() => {
     else return;
     B.onAuth(u => { user = u; majCompte(); if (pret()) lancer(); });
     window.addEventListener('online', () => lancer());
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lancer(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (user && !user.emailVerified) verifierSilencieux(); else lancer(); } });
+    setInterval(() => { if (user && !user.emailVerified && document.visibilityState === 'visible') verifierSilencieux(); }, 15000);
+  }
+  async function verifierSilencieux() { // la messagerie pro ouvre souvent le lien avant l'utilisateur : on revérifie tout seul
+    try { const u = await B.recharger(); if (u.emailVerified) { user = u; majCompte(); toast('Adresse confirmée, synchro lancée.'); lancer(); } } catch (e) {}
   }
   function plusTard() { if (!pret()) return; clearTimeout(timer); timer = setTimeout(lancer, 4000); }
   async function lancer() {
@@ -833,7 +837,7 @@ const Sync = (() => {
       <div class="fields" style="grid-template-columns:minmax(0,1fr)"><label class="f">Adresse e-mail<input type="text" id="cEmail" inputmode="email" autocomplete="username" placeholder="prenom.nom@${esc(CFG.domaine || 'exemple.fr')}"></label>
       <label class="f">Mot de passe<input type="password" id="cMdp" autocomplete="current-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px;width:100%"></label></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="cConnexion">Se connecter</button><button class="btn" data-act="cCreer">Créer mon compte</button><button class="btn" data-act="cOubli" style="border:0">Mot de passe oublié</button></div>`;
-    if (!user.emailVerified) return `<p style="margin-top:0">Un mail de confirmation a été envoyé à <b>${esc(user.email)}</b>. Ouvre le lien qu'il contient (regarde aussi dans les indésirables), puis touche « J'ai confirmé ».</p>
+    if (!user.emailVerified) return `<p style="margin-top:0">Un mail de confirmation a été envoyé à <b>${esc(user.email)}</b>. Ouvre le lien qu'il contient (regarde aussi dans les indésirables). Si la page dit que le lien est expiré ou déjà utilisé, c'est souvent que la messagerie l'a déjà ouvert pour toi : touche simplement « J'ai confirmé ». Si tu renvoies un mail, seul le dernier reçu marche.</p>
       <div class="row"><button class="btn pri" data-act="cVerifie">J'ai confirmé</button><button class="btn" data-act="cRenvoyer">Renvoyer le mail</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
     if (!okDomaine(user)) return `<p style="margin-top:0">Connecté avec <b>${esc(user.email)}</b>, mais seules les adresses @${esc(CFG.domaine)} peuvent synchroniser.</p><div class="row"><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
     return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span></p>
