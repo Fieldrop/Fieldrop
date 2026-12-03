@@ -1,7 +1,7 @@
 /* Centre Pro — fonctionnement hors ligne et mises à jour.
    La page (index.html) est demandée au réseau en premier : une nouvelle version arrive dès qu'il y a du réseau.
    Les autres fichiers portent le numéro de version (?v=…) : ils sont gardés en cache et remplacés à chaque version. */
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CACHE = 'centre-pro-' + VERSION;
 const v = f => f + '?v=' + VERSION;
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png',

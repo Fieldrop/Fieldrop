@@ -130,6 +130,15 @@ tfoot td{font-weight:800}
 .side{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 @media(min-width:960px){.side{grid-template-columns:340px minmax(0,1fr)}.side>.colL{max-height:calc(100vh - 120px);overflow:auto;position:sticky;top:76px}}
 .hide{display:none!important}
+#edPanel{border:1px solid var(--line);border-radius:14px;padding:10px;margin:0 0 10px;background:var(--card)}
+#edPanel .eg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}
+#edPanel .eg button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;padding:0 4px}
+#edPanel .eg button.on{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
+#edPanel .eg button:disabled{opacity:.4}
+#edPanel .lab{font-size:12.5px;color:var(--mute);font-weight:700;margin-top:6px}
+#edPanel .etat{font-size:14px;margin:6px 0 2px;min-height:20px}
+kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font:600 12.5px/1.4 ui-monospace,monospace;text-align:center;background:var(--soft)}
+.aide td{white-space:normal;text-align:left;vertical-align:top;padding:6px 4px}
 @media(max-width:600px){.nom{display:none}th,td{padding:7px 4px}}
 </style>
 </head>
@@ -138,13 +147,13 @@ tfoot td{font-weight:800}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.2.1"></script>
-<script src="modele.js?v=1.2.1"></script>
-<script src="core.js?v=1.2.1"></script>
-<script src="config.js?v=1.2.1"></script>
+<script src="lib/jszip.js?v=1.3.0"></script>
+<script src="modele.js?v=1.3.0"></script>
+<script src="core.js?v=1.3.0"></script>
+<script src="config.js?v=1.3.0"></script>
 <script>
 {
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
@@ -561,8 +570,10 @@ function vueProjet() {
       <button data-act="outil" data-v="caler" class="${outil === 'caler' ? 'on' : ''}">Caler</button>
       <button data-act="outil" data-v="2pts" class="${outil === '2pts' ? 'on' : ''}">Calage 2 pts</button>
       <button data-act="outil" data-v="couper" class="${outil === 'couper' ? 'on' : ''}">Couper</button>
+      <button data-act="outil" data-v="edit" class="${outil === 'edit' ? 'on' : ''}" style="grid-column:1/-1">✎ Modifier les cloisos</button>
     </div>
-    <div class="nudge" aria-label="Réglage fin des cloisos">
+    <div id="edPanel" class="${outil === 'edit' ? '' : 'hide'}">${outil === 'edit' ? edPanelHTML() : ''}</div>
+    <div class="nudge ${outil === 'edit' ? 'hide' : ''}" aria-label="Réglage fin des cloisos">
       <button data-act="nudge" data-v="g" aria-label="Gauche">&#8592;</button><button data-act="nudge" data-v="h" aria-label="Haut">&#8593;</button><button data-act="nudge" data-v="b" aria-label="Bas">&#8595;</button><button data-act="nudge" data-v="d" aria-label="Droite">&#8594;</button>
       <button data-act="nudge" data-v="rg" aria-label="Tourner à gauche">&#8634;</button><button data-act="nudge" data-v="rd" aria-label="Tourner à droite">&#8635;</button>
       <button data-act="nudge" data-v="s-" aria-label="Rétrécir">−</button><button data-act="nudge" data-v="s+" aria-label="Agrandir">+</button>
@@ -585,9 +596,12 @@ function statsHTML(st) {
   return `<div class="stat"><span>Cloisos</span><b>${st.n}</b></div><div class="stat"><span>Longueur totale</span><b>${fmt(st.tot, 0)} <small>m</small></b></div><div class="stat"><span>Entraxe médian</span><b>${st.entraxe ? fmt(st.entraxe, 0) + ' <small>m</small>' : '–'}</b></div>`;
 }
 function lgnHTML(l) {
-  const a = l.analyse;
-  return `<div class="lgn" data-lid="${l.id}"><span class="no ${l.mode === 'droit' ? 'dr' : ''}">${esc(l.numero)}</span><span class="small"><b>${fmt(l.mode === 'droit' ? a.longueurDroite : a.longueurBrute, 0)} m</b> <span class="muted">· écart GPS ${fmt(a.rms, 1)} m · ${Math.round(a.frac * 100)} % des points sur la droite</span></span>
-  <div class="seg">${[['droit', 'Droit'], ['lisse', 'Lissé'], ['brut', 'Brut'], ['masque', 'Masqué']].map(([k, t]) => `<button class="${l.mode === k ? 'on' : ''}" data-act="lmode" data-lid="${l.id}" data-v="${k}">${t}</button>`).join('')}</div></div>`;
+  const a = l.analyse, g = l.mode === 'masque' ? null : CP.geometrie(l, null);
+  const lg = g ? CP.longueur(g) : (l.mode === 'droit' ? a.longueurDroite : a.longueurBrute);
+  const modes = [['droit', 'Droit'], ['lisse', 'Lissé'], ['brut', 'Brut'], ['masque', 'Masqué']]; if (l.manuel) modes.splice(3, 0, ['manuel', 'Modifié']);
+  const info = l.mode === 'manuel' ? `modifié à la main · ${l.manuel.length} points · tracé ${({ droite: 'en segments droits', courbe: 'en courbe', lisse: 'lisse' })[l.rendu] || ''}` : `écart GPS ${fmt(a.rms, 1)} m · ${Math.round(a.frac * 100)} % des points sur la droite`;
+  return `<div class="lgn" data-lid="${l.id}"><span class="no ${l.mode === 'droit' || l.mode === 'manuel' ? 'dr' : ''}">${esc(l.numero)}</span><span class="small"><b>${fmt(lg, 0)} m</b> <span class="muted">· ${info}</span></span>
+  <div class="seg" style="grid-template-columns:repeat(${modes.length},minmax(0,1fr))">${modes.map(([k, t]) => `<button class="${l.mode === k ? 'on' : ''}" data-act="lmode" data-lid="${l.id}" data-v="${k}">${t}</button>`).join('')}</div></div>`;
 }
 function majStatsProjet() { const el = $('#pstats'); if (el) el.innerHTML = statsHTML(statsProjet(S.projet)); }
 
@@ -648,13 +662,15 @@ function initCanvas() {
   const ptrs = new Map(); let prev = null, down = null;
   const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const geste = () => { const a = [...ptrs.values()]; if (a.length === 1) return { c: a[0], d: 0, ang: 0, n: 1 }; const [p, q] = a; return { c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: Math.atan2(q[1] - p[1], q[0] - p[0]), n: 2 }; };
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, pos(e)); prev = geste(); down = { p: pos(e), t: Date.now(), moved: false }; };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, pos(e)); prev = geste(); down = { p: pos(e), t: Date.now(), moved: false };
+    if (outil === 'edit' && ptrs.size === 1) edDown(e, pos(e)); else if (ED.drag) ED.drag = null; };
   cv.onpointermove = e => {
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, pos(e)); const g = geste();
     if (!prev || prev.n !== g.n) { prev = g; return; }
     if (down && Math.hypot(pos(e)[0] - down.p[0], pos(e)[1] - down.p[1]) > 6) down.moved = true;
     const ratio = g.n === 2 && prev.d ? g.d / prev.d : 1, dAng = g.n === 2 ? g.ang - prev.ang : 0;
     const T = S.projet.T;
+    if (outil === 'edit' && ED.drag && g.n === 1) { if (down.moved) edMove(pos(e)); prev = g; return; }
     if (outil === 'caler') {
       const cu0 = [(prev.c[0] - V.x) / V.z, (prev.c[1] - V.y) / V.z], cu1 = [(g.c[0] - V.x) / V.z, (g.c[1] - V.y) / V.z];
       const ds = S.projet.plan?.verrou ? 1 : ratio; const c = Math.cos(dAng), s = Math.sin(dAng);
@@ -668,16 +684,19 @@ function initCanvas() {
   };
   const fin = e => {
     ptrs.delete(e.pointerId); prev = ptrs.size ? geste() : null;
-    if (down && !down.moved && Date.now() - down.t < 450 && !ptrs.size) { if (outil === '2pts') tap2pts(pos(e)); else if (outil === 'couper') tapCouper(pos(e)); }
+    if (outil === 'edit' && !ptrs.size) edUp(e, pos(e), !!(down && !down.moved));
+    else if (down && !down.moved && Date.now() - down.t < 450 && !ptrs.size) { if (outil === '2pts') tap2pts(pos(e)); else if (outil === 'couper') tapCouper(pos(e)); }
     if (!ptrs.size) { if (outil === 'caler') sauver('cloisos', S.projet); down = null; }
   };
   cv.onpointerup = fin; cv.onpointercancel = fin;
+  cv.ondblclick = e => { if (outil === 'edit') edDouble(pos(e)); };
   cv.onwheel = e => { e.preventDefault(); const c = pos(e); const pu = [(c[0] - V.x) / V.z, (c[1] - V.y) / V.z]; V.z *= Math.exp(-e.deltaY * 0.0015); V.x = c[0] - pu[0] * V.z; V.y = c[1] - pu[1] * V.z; dessiner(); };
   majHint();
 }
 function majHint() {
   const h = $('#hint'); if (!h) return;
   const msg = { caler: 'Un doigt : déplacer les cloisos. Deux doigts : tourner' + (S.projet.plan?.verrou ? '.' : ' et ajuster la taille.'),
+    edit: ({ select: '', ajout: 'Touchez un segment pour y ajouter un point.', ligne: 'Touchez le plan pour poser les points de la nouvelle ligne, puis « Terminer » (ou Entrée, ou double-clic).' })[ED.sousOutil],
     '2pts': ['Touchez un point repère sur les cloisos (une extrémité, par exemple).', 'Touchez le même endroit sur le plan.', 'Touchez un 2e point repère sur les cloisos, loin du premier.', 'Touchez ce 2e endroit sur le plan.'][pts2.length] }[outil];
   h.textContent = msg || ''; h.classList.toggle('hide', !msg);
   const e = $('#echAct');
@@ -720,13 +739,253 @@ function dessiner() {
   if (p.brut) { ctx.strokeStyle = 'rgba(90,110,100,.55)'; ctx.lineWidth = 1.2 * lw; p.lignes.forEach(l => { if (l.mode === 'masque') return; ctx.beginPath(); l.pts.forEach((w, i) => { const u = CP.appliquer(T, w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); }); ctx.stroke(); }); }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   geomsProjet(p).forEach(({ l, g }) => {
-    ctx.strokeStyle = l.mode === 'droit' ? '#e8461a' : '#1f6fd1'; ctx.lineWidth = 2.6 * lw; ctx.beginPath();
+    ctx.strokeStyle = l.mode === 'droit' || l.mode === 'manuel' ? '#e8461a' : '#1f6fd1'; ctx.lineWidth = 2.6 * lw; ctx.beginPath();
     g.forEach((w, i) => { const u = CP.appliquer(T, w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); }); ctx.stroke();
     if (p.numeros) { const u = CP.appliquer(T, g[0]); ctx.font = `700 ${12 * lw}px system-ui,sans-serif`; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * lw; ctx.strokeText(l.numero, u[0] + 4 * lw, u[1] - 4 * lw); ctx.fillStyle = '#14211a'; ctx.fillText(l.numero, u[0] + 4 * lw, u[1] - 4 * lw); }
   });
+  edDessiner(ctx, lw);
   pts2.forEach((q, i) => { const u = i % 2 === 0 ? CP.appliquer(T, q) : q; ctx.fillStyle = i % 2 === 0 ? '#e8461a' : '#173d2b'; ctx.beginPath(); ctx.arc(u[0], u[1], 7 * lw, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${10 * lw}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String((i >> 1) + 1), u[0], u[1]); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; });
   majHint();
 }
+
+/* ================= ÉDITION DES CLOISOS ================= */
+const ED = { sousOutil: 'select', modeSel: 'simple', ajoutSel: false, aimant: true, sel: [], trace: null, drag: null, pile: [], refaire: [] };
+const edCle = it => it.lid + ':' + it.t + ':' + it.i;
+function edAngle(l) { const p = S.projet; return p.parallele ? CP.angleParallelePour(l, domProjet(p)) : null; }
+function edPoints(l) { return CP.pointsModifiables(l, edAngle(l)); }
+function edVisibles() { return S.projet.lignes.filter(l => l.mode !== 'masque'); }
+const ecran = w => { const u = CP.appliquer(S.projet.T, w); return [u[0] * V.z + V.x, u[1] * V.z + V.y]; };
+const monde = sc => CP.inverser(S.projet.T, [(sc[0] - V.x) / V.z, (sc[1] - V.y) / V.z]);
+function edFiger(l) { // la ligne devient « manuelle » : ses points actuels deviennent modifiables
+  if (l.mode === 'manuel') return;
+  l.manuel = edPoints(l); l.rendu = CP.renduDepuisMode(l.mode); l.mode = 'manuel'; l.ext = null;
+}
+function edAvant() { // pour Annuler
+  ED.pile.push(JSON.stringify(nettoyer(S.projet.lignes))); if (ED.pile.length > 60) ED.pile.shift(); ED.refaire = [];
+}
+function edApres(structure) {
+  const p = S.projet; p.lignes.forEach(l => { if (!l.analyse) l.analyse = CP.analyserLigne(l.pts && l.pts.length > 1 ? l.pts : l.manuel); });
+  sauver('cloisos', p);
+  if (structure) { const el = $('#lignes'); if (el) el.innerHTML = p.lignes.map(lgnHTML).join(''); }
+  else ED.sel.map(x => x.lid).filter((v, i, a) => a.indexOf(v) === i).forEach(id => { const l = p.lignes.find(x => x.id === id); const el = l && document.querySelector(`.lgn[data-lid="${id}"]`); if (el) el.outerHTML = lgnHTML(l); });
+  majStatsProjet(); majEd(); dessiner();
+}
+function edRestaurer(depuis, vers) {
+  if (!depuis.length) return toast('Rien à ' + (depuis === ED.pile ? 'annuler' : 'rétablir') + '.');
+  vers.push(JSON.stringify(nettoyer(S.projet.lignes)));
+  S.projet.lignes = JSON.parse(depuis.pop()); S.projet.lignes.forEach(l => (l.analyse = CP.analyserLigne(l.pts && l.pts.length > 1 ? l.pts : l.manuel)));
+  ED.sel = []; edApres(true);
+}
+function edToucher(sc, tactile) {
+  const rP = tactile ? 24 : 12, rS = tactile ? 18 : 9; let best = null, bd = rP;
+  edVisibles().forEach(l => edPoints(l).forEach((w, i) => { const q = ecran(w); const d = Math.hypot(q[0] - sc[0], q[1] - sc[1]); if (d < bd) { bd = d; best = { lid: l.id, t: 'p', i }; } }));
+  if (best) return best;
+  bd = rS;
+  edVisibles().forEach(l => { const pts = edPoints(l).map(ecran); for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((sc[0] - a[0]) * dx + (sc[1] - a[1]) * dy) / L2));
+    const d = Math.hypot(a[0] + t * dx - sc[0], a[1] + t * dy - sc[1]); if (d < bd) { bd = d; best = { lid: l.id, t: 's', i, f: t }; } } });
+  return best;
+}
+function edElements(hit, mode) {
+  const l = S.projet.lignes.find(x => x.id === hit.lid), n = edPoints(l).length;
+  const P = () => Array.from({ length: n }, (_, i) => ({ lid: l.id, t: 'p', i })), Sg = () => Array.from({ length: n - 1 }, (_, i) => ({ lid: l.id, t: 's', i }));
+  if (mode === 'ligne') return [...P(), ...Sg()];
+  if (mode === 'points') return P();
+  if (mode === 'segments') return Sg();
+  return [{ lid: hit.lid, t: hit.t, i: hit.i }];
+}
+function edSelectionner(hit, e) {
+  const mode = e.shiftKey ? 'ligne' : (e.ctrlKey || e.metaKey) ? (hit.t === 'p' ? 'points' : 'segments') : ED.modeSel;
+  const els = edElements(hit, mode), ajout = ED.ajoutSel || e.altKey;
+  if (!ajout) ED.sel = els;
+  else { const cles = new Set(ED.sel.map(edCle)); const tous = els.every(x => cles.has(edCle(x)));
+    ED.sel = tous ? ED.sel.filter(x => !els.some(y => edCle(y) === edCle(x))) : [...ED.sel, ...els.filter(x => !cles.has(edCle(x)))]; }
+}
+function edIndicesPoints() { // points concernés par la sélection, par ligne (les segments entraînent leurs 2 bouts)
+  const m = new Map(); ED.sel.forEach(x => { if (!m.has(x.lid)) m.set(x.lid, new Set()); const s = m.get(x.lid); s.add(x.i); if (x.t === 's') s.add(x.i + 1); }); return m;
+}
+function edDown(e, sc) {
+  const tactile = e.pointerType !== 'mouse';
+  if (ED.sousOutil !== 'select') { ED.drag = null; return; }
+  const hit = edToucher(sc, tactile);
+  if (!hit) { ED.drag = null; return; }
+  if (!ED.sel.some(x => edCle(x) === edCle(hit)) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || ED.ajoutSel || ED.modeSel !== 'simple') edSelectionner(hit, e);
+  ED.drag = { w0: monde(sc), fait: false, hit }; majEd(); dessiner();
+}
+function edMove(sc) {
+  const d = ED.drag; if (!d || !ED.sel.length) return;
+  const p = S.projet;
+  if (!d.fait) { edAvant(); d.fait = true; d.idx = edIndicesPoints(); d.orig = new Map(); d.idx.forEach((_, lid) => { const l = p.lignes.find(x => x.id === lid); edFiger(l); d.orig.set(lid, l.manuel.map(q => q.slice())); }); }
+  let w = monde(sc), dx = w[0] - d.w0[0], dy = w[1] - d.w0[1];
+  // aimant : un seul point déplacé s'accroche au point le plus proche d'un autre cloiso
+  const seul = d.idx.size === 1 && [...d.idx.values()][0].size === 1;
+  if (ED.aimant && seul) {
+    const [lid] = d.idx.keys(), [i] = d.idx.get(lid); const o = d.orig.get(lid)[i]; const cible = [o[0] + dx, o[1] + dy], ce = ecran(cible);
+    let best = null, bd = 14; edVisibles().forEach(l => { const pts = l.id === lid ? [] : edPoints(l); pts.forEach(q => { const qe = ecran(q); const dd = Math.hypot(qe[0] - ce[0], qe[1] - ce[1]); if (dd < bd) { bd = dd; best = q; } }); });
+    if (best) { dx = best[0] - o[0]; dy = best[1] - o[1]; }
+  }
+  d.idx.forEach((ids, lid) => { const l = p.lignes.find(x => x.id === lid), o = d.orig.get(lid); ids.forEach(i => { l.manuel[i] = [o[i][0] + dx, o[i][1] + dy]; }); });
+  dessiner();
+}
+function edUp(e, sc, tap) {
+  const d = ED.drag; ED.drag = null;
+  if (d && d.fait) { edApres(false); return; }
+  if (!tap) return;
+  if (ED.sousOutil === 'select') { if (!d && !ED.ajoutSel) { ED.sel = []; majEd(); dessiner(); } return; }
+  if (ED.sousOutil === 'ajout') { const hit = edToucher(sc, e.pointerType !== 'mouse'); if (hit && hit.t === 's') edInserer(hit, sc); else toast('Touchez un segment de cloiso.'); return; }
+  if (ED.sousOutil === 'ligne') {
+    let w = monde(sc); const hit = edToucher(sc, e.pointerType !== 'mouse');
+    if (hit && hit.t === 'p') w = edPoints(S.projet.lignes.find(x => x.id === hit.lid))[hit.i].slice(); // s'accroche à un point existant
+    (ED.trace ||= []).push(w); majEd(); dessiner();
+  }
+}
+function edDouble(sc) {
+  if (ED.sousOutil === 'ligne') { if (ED.trace && ED.trace.length > 2) ED.trace.pop(); edAction('terminer'); return; }
+  const hit = edToucher(sc, false); if (hit && hit.t === 's') edInserer(hit, sc);
+}
+function edInserer(hit, sc) {
+  const l = S.projet.lignes.find(x => x.id === hit.lid); edAvant(); edFiger(l);
+  const a = l.manuel[hit.i], b = l.manuel[hit.i + 1], f = hit.f ?? 0.5;
+  l.manuel.splice(hit.i + 1, 0, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  ED.sel = [{ lid: l.id, t: 'p', i: hit.i + 1 }]; edApres(false);
+}
+function edNouveauNumero() { const n = S.projet.lignes.map(l => parseInt(l.numero, 10)).filter(x => !isNaN(x)); return String((n.length ? Math.max(...n) : 0) + 1); }
+function edNouvelleLigne(pts, numero, rendu) {
+  const p = S.projet; const l = { id: Math.max(-1, ...p.lignes.map(x => x.id)) + 1, numero: numero || edNouveauNumero(), obs: '', pts: pts.map(q => q.slice()), mode: 'manuel', manuel: pts.map(q => q.slice()), rendu: rendu || 'droite', ext: null };
+  l.analyse = CP.analyserLigne(l.pts); p.lignes.push(l); return l;
+}
+function edLignesSel() { return [...new Set(ED.sel.map(x => x.lid))].map(id => S.projet.lignes.find(l => l.id === id)).filter(Boolean); }
+function edAction(a) {
+  const p = S.projet;
+  if (a === 'annuler') return edRestaurer(ED.pile, ED.refaire);
+  if (a === 'retablir') return edRestaurer(ED.refaire, ED.pile);
+  if (a === 'aide') return edAide();
+  if (a === 'deselect') { ED.sel = []; ED.trace = null; majEd(); dessiner(); return; }
+  if (a === 'tout') { ED.sel = edVisibles().flatMap(l => edElements({ lid: l.id, t: 'p', i: 0 }, 'ligne')); majEd(); dessiner(); return; }
+  if (a === 'terminer') {
+    if (!ED.trace || ED.trace.length < 2) { toast('Posez au moins 2 points.'); return; }
+    edAvant(); const l = edNouvelleLigne(ED.trace); ED.trace = null; ED.sousOutil = 'select'; ED.sel = edElements({ lid: l.id }, 'ligne'); edApres(true); majHint();
+    toast('Cloiso ' + l.numero + ' ajouté.'); return;
+  }
+  if (!ED.sel.length) { toast('Sélectionnez d\'abord un point, un segment ou une ligne.'); return; }
+  const lignes = edLignesSel(), idx = edIndicesPoints();
+  if (['droite', 'courbe', 'lisse'].includes(a)) { edAvant(); lignes.forEach(l => { edFiger(l); l.rendu = a; }); edApres(false); return; }
+  if (a === 'redresser') {
+    edAvant();
+    lignes.forEach(l => { edFiger(l); const ids = [...idx.get(l.id)].sort((x, y) => x - y); const n = l.manuel.length;
+      if (ids.length >= n || ids.length < 2) { const an = CP.analyserLigne(l.manuel.length > 2 ? l.manuel : l.manuel); l.manuel = an.droite.map(q => q.slice()); }
+      else { const i0 = ids[0], i1 = ids[ids.length - 1]; l.manuel.splice(i0 + 1, i1 - i0 - 1); }
+      l.rendu = 'droite'; });
+    ED.sel = lignes.flatMap(l => edElements({ lid: l.id }, 'ligne')); edApres(false); return;
+  }
+  if (a === 'supprimer') {
+    edAvant(); let structure = false;
+    lignes.forEach(l => { edFiger(l); const n = l.manuel.length; const pts = new Set(ED.sel.filter(x => x.lid === l.id && x.t === 'p').map(x => x.i));
+      const segs = new Set(ED.sel.filter(x => x.lid === l.id && x.t === 's').map(x => x.i));
+      if (pts.size >= n || (pts.size === 0 && segs.size >= n - 1)) { p.lignes.splice(p.lignes.indexOf(l), 1); structure = true; return; }
+      if (pts.size) { l.manuel = l.manuel.filter((_, i) => !pts.has(i)); if (l.manuel.length < 2) { p.lignes.splice(p.lignes.indexOf(l), 1); structure = true; } return; }
+      // segments retirés : la ligne est coupée en morceaux
+      const morceaux = []; let cur = [l.manuel[0]];
+      for (let i = 0; i < n - 1; i++) { if (segs.has(i)) { morceaux.push(cur); cur = [l.manuel[i + 1]]; } else cur.push(l.manuel[i + 1]); }
+      morceaux.push(cur); const ok = morceaux.filter(m => m.length >= 2);
+      if (!ok.length) { p.lignes.splice(p.lignes.indexOf(l), 1); structure = true; return; }
+      l.manuel = ok[0]; ok.slice(1).forEach((m, k) => edNouvelleLigne(m, l.numero + String.fromCharCode(98 + k), l.rendu)); structure = true; });
+    ED.sel = []; edApres(structure); return;
+  }
+  if (a === 'couper') {
+    const pt = ED.sel.filter(x => x.t === 'p'); if (pt.length !== 1) return toast('Sélectionnez un seul point, à l\'intérieur du cloiso.');
+    const l = p.lignes.find(x => x.id === pt[0].lid); const i = pt[0].i; edAvant(); edFiger(l);
+    if (i <= 0 || i >= l.manuel.length - 1) return toast('Ce point est déjà un bout du cloiso.');
+    const reste = l.manuel.slice(i); l.manuel = l.manuel.slice(0, i + 1); const n = edNouvelleLigne(reste, l.numero + 'b', l.rendu);
+    ED.sel = []; edApres(true); toast('Cloiso ' + l.numero + ' coupé en ' + l.numero + ' et ' + n.numero + '.'); return;
+  }
+  if (a === 'relier') {
+    const pt = ED.sel.filter(x => x.t === 'p'); const ls = [...new Set(pt.map(x => x.lid))];
+    if (pt.length !== 2 || ls.length !== 2) return toast('Sélectionnez 2 bouts de 2 cloisos différents (Alt+clic ou « Ajouter à la sélection »).');
+    const [A, B] = ls.map(id => p.lignes.find(x => x.id === id)); edAvant(); edFiger(A); edFiger(B);
+    const ia = pt.find(x => x.lid === A.id).i, ib = pt.find(x => x.lid === B.id).i;
+    if (!(ia === 0 || ia === A.manuel.length - 1) || !(ib === 0 || ib === B.manuel.length - 1)) { ED.pile.pop(); return toast('Les deux points doivent être des bouts de cloiso.'); }
+    const a1 = ia === 0 ? A.manuel.slice().reverse() : A.manuel, b1 = ib === 0 ? B.manuel : B.manuel.slice().reverse();
+    const meme = Math.hypot(a1[a1.length - 1][0] - b1[0][0], a1[a1.length - 1][1] - b1[0][1]) < 0.01;
+    A.manuel = [...a1, ...(meme ? b1.slice(1) : b1)]; p.lignes.splice(p.lignes.indexOf(B), 1);
+    ED.sel = edElements({ lid: A.id }, 'ligne'); edApres(true); toast('Cloisos ' + A.numero + ' et ' + B.numero + ' reliés.'); return;
+  }
+  if (a === 'raccorder') {
+    if (!planImg) return toast('Ajoutez d\'abord le plan vierge.');
+    edAvant(); raccorderProjet(lignes.map(l => l.id));
+    lignes.forEach(l => { if (l.mode === 'manuel' && l.ext) { l.manuel = CP.prolonger(l.manuel, l.ext); l.ext = null; } });
+    ED.sel = []; edApres(true); return;
+  }
+  if (a.startsWith('dep')) { // flèches : déplacer la sélection de 0,5 m (5 m avec Maj)
+    const [, dir, pas] = a.split(':'); const m = Number(pas) || 0.5; const v = { g: [-m, 0], d: [m, 0], h: [0, m], b: [0, -m] }[dir];
+    edAvant(); idx.forEach((ids, lid) => { const l = p.lignes.find(x => x.id === lid); edFiger(l); ids.forEach(i => { l.manuel[i] = [l.manuel[i][0] + v[0], l.manuel[i][1] + v[1]]; }); }); edApres(false);
+  }
+}
+function edResume() {
+  if (ED.sousOutil === 'ligne') return ED.trace ? ED.trace.length + ' point(s) posé(s) pour la nouvelle ligne' : 'Nouvelle ligne : touchez le plan pour poser le premier point';
+  if (!ED.sel.length) return 'Rien de sélectionné';
+  const np = ED.sel.filter(x => x.t === 'p').length, ns = ED.sel.length - np, ls = edLignesSel();
+  return [np ? np + ' point' + (np > 1 ? 's' : '') : '', ns ? ns + ' segment' + (ns > 1 ? 's' : '') : ''].filter(Boolean).join(' + ') + ' · cloiso' + (ls.length > 1 ? 's ' : ' ') + ls.map(l => l.numero).join(', ');
+}
+function edPanelHTML() {
+  const b = (v, t, act = 'ed', on = false, k = '') => `<button data-act="${act}" data-v="${v}" class="${on ? 'on' : ''}" title="${esc(k)}">${t}</button>`;
+  return `<div class="row" style="justify-content:space-between"><b>Modifier les cloisos</b><button class="btn" data-act="ed" data-v="aide" style="min-height:36px">? Aide et raccourcis</button></div>
+  <div class="etat" id="edEtat">${esc(edResume())}</div>
+  <div class="lab">Outil</div><div class="eg">${b('select', 'Sélection', 'edOutil', ED.sousOutil === 'select', 'S')}${b('ajout', '+ Point', 'edOutil', ED.sousOutil === 'ajout', 'A')}${b('ligne', '+ Ligne', 'edOutil', ED.sousOutil === 'ligne', 'N')}${ED.sousOutil === 'ligne' ? b('terminer', 'Terminer', 'ed', false, 'Entrée') : b('deselect', 'Désélect.', 'ed', false, 'Échap')}</div>
+  <div class="lab">Un appui sélectionne</div><div class="eg">${b('simple', 'Point / segment', 'edSel', ED.modeSel === 'simple', 'clic')}${b('points', 'Tous les points', 'edSel', ED.modeSel === 'points', 'Ctrl+clic sur un point')}${b('segments', 'Tous les segments', 'edSel', ED.modeSel === 'segments', 'Ctrl+clic sur un segment')}${b('ligne', 'Ligne entière', 'edSel', ED.modeSel === 'ligne', 'Maj+clic')}</div>
+  <div class="row"><label class="check"><input type="checkbox" data-act="edAjout" ${ED.ajoutSel ? 'checked' : ''}> Ajouter à la sélection <span class="muted small">(Alt+clic)</span></label><label class="check"><input type="checkbox" data-act="edAimant" ${ED.aimant ? 'checked' : ''}> Aimant</label></div>
+  <div class="lab">Tracé de la sélection</div><div class="eg">${b('redresser', 'Redresser', 'ed', false, 'R')}${b('droite', 'Segments droits', 'ed', false, 'D')}${b('courbe', 'Courbe', 'ed', false, 'C')}${b('lisse', 'Lisse', 'ed', false, 'L')}</div>
+  <div class="lab">Actions</div><div class="eg">${b('couper', 'Couper ici', 'ed', false, 'X')}${b('relier', 'Relier', 'ed', false, 'J')}${b('raccorder', 'Raccorder', 'ed', false, 'K')}${b('supprimer', 'Supprimer', 'ed', false, 'Suppr')}</div>
+  <div class="eg" style="grid-template-columns:repeat(2,minmax(0,1fr))">${`<button data-act="ed" data-v="annuler" ${ED.pile.length ? '' : 'disabled'} title="Ctrl+Z">↶ Annuler</button><button data-act="ed" data-v="retablir" ${ED.refaire.length ? '' : 'disabled'} title="Ctrl+Y">↷ Rétablir</button>`}</div>`;
+}
+function majEd() { const el = $('#edPanel'); if (el && outil === 'edit') el.innerHTML = edPanelHTML(); }
+function edAide() {
+  const L = [['Clic / appui', 'Sélectionne le point ou le segment touché'], ['Ctrl + clic', 'Sur un point : tous les points du cloiso. Sur un segment : tous ses segments'], ['Maj + clic', 'Le cloiso entier (points et segments)'], ['Alt + clic', 'Ajoute à la sélection (ou retire)'],
+    ['Glisser', 'Déplace la sélection (l\'aimant colle un point au cloiso voisin)'], ['Double-clic sur un segment', 'Ajoute un point'], ['A', 'Outil « + Point »'], ['N', 'Outil « + Ligne » (Entrée ou double-clic pour terminer)'], ['S', 'Outil Sélection'],
+    ['R', 'Redresser : tout droit entre les points sélectionnés (le cloiso entier si tout est sélectionné)'], ['D / C / L', 'Tracé en segments droits / courbe qui passe par les points / lisse aux coins arrondis'],
+    ['X', 'Couper le cloiso au point sélectionné'], ['J', 'Relier 2 bouts de 2 cloisos'], ['K', 'Raccorder la sélection aux limites du plan'], ['Suppr', 'Supprimer : points, segments (coupe le cloiso) ou cloiso entier'],
+    ['Flèches', 'Déplacer la sélection de 0,5 m (5 m avec Maj)'], ['Ctrl + Z / Ctrl + Y', 'Annuler / rétablir'], ['Ctrl + A', 'Tout sélectionner'], ['Échap', 'Tout désélectionner, abandonner la ligne en cours'], ['?', 'Cette aide']];
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-width:560px;max-height:86vh;overflow:auto"><h3 style="margin-top:0">Modifier les cloisos : raccourcis</h3>
+  <table class="aide">${L.map(([k, t]) => `<tr><td style="width:40%">${k.split(' / ').map(x => x.split(' + ').map(y => `<kbd>${esc(y)}</kbd>`).join(' + ')).join(' / ')}</td><td>${esc(t)}</td></tr>`).join('')}</table>
+  <p class="small muted">Sur téléphone, les boutons du panneau font la même chose : « Un appui sélectionne » remplace Ctrl et Maj, la case « Ajouter à la sélection » remplace Alt. Deux doigts : zoomer et déplacer la vue.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn pri" data-r="1">Fermer</button></div></div>`;
+  m.addEventListener('click', e => { if (e.target.closest('[data-r]') || e.target === m) m.remove(); });
+  $('#layer').appendChild(m);
+}
+function edDessiner(ctx, lw) {
+  if (outil !== 'edit') return;
+  const p = S.projet, T = p.T, cles = new Set(ED.sel.map(edCle));
+  edVisibles().forEach(l => {
+    const pts = edPoints(l).map(w => CP.appliquer(T, w));
+    if (l.mode === 'manuel' && l.rendu !== 'droite') { ctx.setLineDash([4 * lw, 4 * lw]); ctx.strokeStyle = 'rgba(20,33,26,.45)'; ctx.lineWidth = 1 * lw; ctx.beginPath(); pts.forEach((u, i) => i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1])); ctx.stroke(); ctx.setLineDash([]); }
+    for (let i = 0; i < pts.length - 1; i++) if (cles.has(l.id + ':s:' + i)) { ctx.strokeStyle = 'rgba(255,184,0,.9)'; ctx.lineWidth = 7 * lw; ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke(); }
+    pts.forEach((u, i) => { const on = cles.has(l.id + ':p:' + i); const r = (on ? 6 : 4) * lw;
+      ctx.fillStyle = on ? '#ffb800' : '#ffffff'; ctx.strokeStyle = '#14211a'; ctx.lineWidth = 1.5 * lw; ctx.beginPath(); ctx.rect(u[0] - r, u[1] - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke(); });
+  });
+  if (ED.trace && ED.trace.length) { const u = ED.trace.map(w => CP.appliquer(T, w)); ctx.strokeStyle = '#1f6fd1'; ctx.lineWidth = 2.4 * lw; ctx.setLineDash([6 * lw, 4 * lw]); ctx.beginPath(); u.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]);
+    u.forEach(q => { ctx.fillStyle = '#1f6fd1'; ctx.beginPath(); ctx.arc(q[0], q[1], 4.5 * lw, 0, 7); ctx.fill(); }); }
+  const et = $('#edEtat'); if (et) et.textContent = edResume();
+}
+document.addEventListener('keydown', e => {
+  if (S.vue !== 'projet' || outil !== 'edit' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('.modal')) return;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey; let fait = true;
+  if (ctrl && (k === 'z' || k === 'Z') && !e.shiftKey) edAction('annuler');
+  else if (ctrl && (k === 'y' || k === 'Y' || ((k === 'z' || k === 'Z') && e.shiftKey))) edAction('retablir');
+  else if (ctrl && (k === 'a' || k === 'A')) edAction('tout');
+  else if (ctrl) fait = false;
+  else if (k === 'Delete' || k === 'Backspace') edAction('supprimer');
+  else if (k === 'Escape') { if (ED.sousOutil === 'ligne' && ED.trace) { ED.trace = null; majEd(); dessiner(); } else edAction('deselect'); }
+  else if (k === 'Enter') { if (ED.sousOutil === 'ligne') edAction('terminer'); else fait = false; }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') edAction('dep:' + { ArrowLeft: 'g', ArrowRight: 'd', ArrowUp: 'h', ArrowDown: 'b' }[k] + ':' + (e.shiftKey ? 5 : 0.5));
+  else if (k === '?' || k === 'h' || k === 'H') edAide();
+  else { const m = { r: 'redresser', d: 'droite', c: 'courbe', l: 'lisse', x: 'couper', j: 'relier', k: 'raccorder' }[k.toLowerCase()];
+    const o = { a: 'ajout', n: 'ligne', s: 'select' }[k.toLowerCase()];
+    if (m) edAction(m); else if (o) { ED.sousOutil = o; if (o !== 'ligne') ED.trace = null; majEd(); majHint(); dessiner(); } else fait = false; }
+  if (fait) e.preventDefault();
+});
+
 function centreCloisosU(p) { const b = boiteMonde(p); return CP.appliquer(p.T, [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]); }
 function nudge(v) {
   const p = S.projet, T = p.T, step = 3 / V.z;
@@ -789,15 +1048,16 @@ async function exportSHP() {
     await telecharger(base + '.zip', await z.generateAsync({ type: 'blob' }));
   } catch (e) { toast('Export SHP impossible : ' + e.message); }
 }
-function raccorderProjet() {
+function raccorderProjet(cibles) {
   const p = S.projet; if (!planImg) return toast('Ajoutez d\'abord le plan vierge.');
   const Wd = planImg.width, Hd = planImg.height, data = planImg.getContext('2d').getImageData(0, 0, Wd, Hd).data;
   const sombre = (x, y) => { if (x < 0 || y < 0 || x >= Wd || y >= Hd) return false; const i = (y * Wd + x) * 4; return 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2] < 150; };
   const estSombre = w => { const u = CP.appliquer(p.T, w); const x = Math.round(u[0] * planK), y = Math.round(u[1] * planK); return sombre(x, y) || sombre(x + 1, y) || sombre(x, y + 1); };
   const dom = domProjet(p);
   const items = p.lignes.map(l => ({ id: l.id, g: CP.geometrieBase(l, p.parallele ? CP.angleParallelePour(l, dom) : null) })).filter(x => x.g);
-  const res = CP.raccorder(items, estSombre, { maxM: 40, backM: 8, pas: 0.25 });
-  let n = 0; p.lignes.forEach(l => { l.ext = res[l.id] || null; if (l.ext && (l.ext[0] || l.ext[1])) n++; });
+  const res = CP.raccorder(items, estSombre, { maxM: 40, backM: 8, pas: 0.25, cibles });
+  let n = 0; p.lignes.forEach(l => { if (cibles && !cibles.includes(l.id)) return; l.ext = res[l.id] || null; if (l.ext && (l.ext[0] || l.ext[1])) n++; });
+  if (cibles) { toast(n + ' cloiso(s) raccordé(s).'); return; }
   sauver('cloisos', p); vueProjet(); dessiner(); majStatsProjet();
   toast(n + ' cloisos raccordés. Vérifiez les bouts, et passez un cloiso en Masqué si besoin.');
 }
@@ -978,8 +1238,12 @@ document.addEventListener('click', async e => {
   else if (a === 'menuFiche') menuFiche();
   else if (a === 'nouveauProjet') nouveauProjet();
   else if (a === 'ouvrirProjet') ouvrirProjet(b.dataset.id);
-  else if (a === 'lmode') { const l = S.projet.lignes.find(x => String(x.id) === b.dataset.lid); l.mode = b.dataset.v; const el = document.querySelector(`.lgn[data-lid="${l.id}"]`); el.outerHTML = lgnHTML(l); sauver('cloisos', S.projet); majStatsProjet(); dessiner(); }
-  else if (a === 'outil') { outil = b.dataset.v; pts2 = []; document.querySelectorAll('.tools button').forEach(t => t.classList.toggle('on', t.dataset.v === outil)); majHint(); dessiner(); }
+  else if (a === 'lmode') { const l = S.projet.lignes.find(x => String(x.id) === b.dataset.lid); l.mode = b.dataset.v; ED.sel = ED.sel.filter(x => x.lid !== l.id); majEd(); const el = document.querySelector(`.lgn[data-lid="${l.id}"]`); el.outerHTML = lgnHTML(l); sauver('cloisos', S.projet); majStatsProjet(); dessiner(); }
+  else if (a === 'outil') { outil = b.dataset.v; pts2 = []; ED.sel = []; ED.trace = null; ED.sousOutil = 'select'; document.querySelectorAll('.tools button').forEach(t => t.classList.toggle('on', t.dataset.v === outil));
+    $('#edPanel')?.classList.toggle('hide', outil !== 'edit'); document.querySelector('.nudge')?.classList.toggle('hide', outil === 'edit'); majEd(); majHint(); dessiner(); }
+  else if (a === 'ed') edAction(b.dataset.v);
+  else if (a === 'edSel') { ED.modeSel = b.dataset.v; majEd(); }
+  else if (a === 'edOutil') { ED.sousOutil = b.dataset.v; if (b.dataset.v !== 'ligne') ED.trace = null; majEd(); majHint(); dessiner(); }
   else if (a === 'nudge') nudge(b.dataset.v);
   else if (a === 'ajusterVue') ajusterVue();
   else if (a === 'choisirPlan') choisirPlan();
@@ -997,6 +1261,8 @@ document.addEventListener('change', async e => {
   if (a === 'parallele') { p.parallele = t.checked; sauver('cloisos', p); majStatsProjet(); dessiner(); }
   if (a === 'numeros') { p.numeros = t.checked; sauver('cloisos', p); dessiner(); }
   if (a === 'brut') { p.brut = t.checked; sauver('cloisos', p); dessiner(); }
+  if (a === 'edAjout') { ED.ajoutSel = t.checked; }
+  if (a === 'edAimant') { ED.aimant = t.checked; }
   if (a === 'verrou') { p.plan.verrou = t.checked; sauver('cloisos', p); majHint(); }
   if (a === 'page') { p.plan.page = +t.value; await chargerPlan(p); sauver('cloisos', p); ajusterVue(); }
   if (a === 'echelle') {
@@ -1021,7 +1287,7 @@ async function charger() {
   for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime); }
 (async () => {
   await DB.open(); await charger(); vueAccueil(); Sync.init();
-  window.CPdebug = { S, V, CP, rafraichir: () => { vueProjet(); ajusterVue(); } };
+  window.CPdebug = { S, V, CP, ED, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
   try {
     if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const avait = !!navigator.serviceWorker.controller;

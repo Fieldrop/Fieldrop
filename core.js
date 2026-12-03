@@ -342,6 +342,45 @@
   }
   function lisser(pts) { return chaikin(douglasPeucker(pts, 5), 1); }
 
+  /* ---------- Édition manuelle ---------- */
+  /* Courbe qui passe par tous les points (Catmull-Rom centripète) */
+  function catmullRom(pts, n) {
+    if (pts.length < 3) return pts.slice();
+    n = n || 10; const out = [pts[0]];
+    const P = [pts[0], ...pts, pts[pts.length - 1]];
+    for (let i = 1; i < P.length - 2; i++) {
+      const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]];
+      const d = (a, b) => Math.pow(Math.hypot(b[0] - a[0], b[1] - a[1]), 0.5) || 1e-6;
+      const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3);
+      for (let k = 1; k <= n; k++) {
+        const t = t1 + (t2 - t1) * k / n;
+        const L = (a, b, ta, tb) => [((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta), ((tb - t) * a[1] + (t - ta) * b[1]) / (tb - ta)];
+        const A1 = L(p0, p1, t0, t1), A2 = L(p1, p2, t1, t2), A3 = L(p2, p3, t2, t3);
+        const B1 = L(A1, A2, t0, t2), B2 = L(A2, A3, t1, t3);
+        out.push(L(B1, B2, t1, t2));
+      }
+    }
+    return out;
+  }
+  /* rendu d'une ligne éditée : droite = segments droits entre les points, courbe = passe par les points, lisse = coins arrondis */
+  function rendre(pts, rendu) {
+    if (!pts || pts.length < 2) return pts || [];
+    if (rendu === 'courbe') return catmullRom(pts, 10);
+    if (rendu === 'lisse') return chaikin(pts, 3);
+    return pts;
+  }
+  /* Points modifiables d'une ligne non encore éditée, qui reproduisent son tracé actuel */
+  function pointsModifiables(ligne, angleParallele) {
+    if (ligne.mode === 'manuel') return ligne.manuel.map(p => p.slice());
+    let base;
+    if (ligne.mode === 'lisse') base = douglasPeucker(ligne.pts, 5);
+    else if (ligne.mode === 'droit') base = geometrieBase(ligne, angleParallele);
+    else base = douglasPeucker(ligne.pts, 1);
+    const g = ligne.ext ? prolonger(base, ligne.ext) : base;
+    return douglasPeucker(g, 0.3).map(p => p.slice());
+  }
+  function renduDepuisMode(mode) { return mode === 'lisse' ? 'lisse' : 'droite'; }
+
   /* ---------- Raccord aux limites et aux autres cloisos ---------- */
   function dirExtremite(g, debut) { // direction sortante, mesurée sur ~12 m pour ignorer le bruit
     const pts = debut ? g : g.slice().reverse();
@@ -380,6 +419,7 @@
     o = Object.assign({ maxM: 40, backM: 8, pas: 0.4, marge: 1.5 }, o || {});
     const res = {};
     items.forEach(({ id, g }) => {
+      if (o.cibles && !o.cibles.includes(id)) return;
       res[id] = [0, 0];
       [true, false].forEach((debut, k) => {
         const E = debut ? g[0] : g[g.length - 1], v = dirExtremite(g, debut);
@@ -407,6 +447,7 @@
   }
   function geometrieBase(ligne, angleParallele) {
     if (ligne.mode === 'masque') return null;
+    if (ligne.mode === 'manuel') return rendre(ligne.manuel, ligne.rendu);
     if (ligne.mode === 'brut') return ligne.pts;
     if (ligne.mode === 'lisse') return lisser(ligne.pts);
     const a = ligne.analyse;
@@ -529,7 +570,7 @@
   }
 
   const API = { ESS, ESS_NOM, CL, MAX_PLACETTES, placetteVide, migrerFiche, cleFiche, memeParcelleAnnee, fusionnerFiches, resumeAuteurs, normTxt, nouvelleFiche, placetteUtilisee, statsPlacette, statsFiche, comparerFiches,
-    ecrituresExcel, exporterExcel, nomFichierFiche, lireZipSHP, lireSHP, lireDBF, prjEstMetrique, analyserLigne, geometrie, geometrieBase, prolonger, raccorder, angleDominant,
+    ecrituresExcel, exporterExcel, nomFichierFiche, lireZipSHP, lireSHP, lireDBF, prjEstMetrique, analyserLigne, geometrie, geometrieBase, prolonger, raccorder, rendre, catmullRom, pointsModifiables, renduDepuisMode, douglasPeucker, angleDominant,
     angleParallelePour, entraxes, mediane, longueur, lisser, appliquer, inverser, calage2Points, pxParMetre, ecrireSHP, setCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CP = API;
 })(typeof self !== 'undefined' ? self : this);
