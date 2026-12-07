@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#173d2b">
-<title>Centre Pro</title>
+<title>Fieldrop</title>
+<meta name="apple-mobile-web-app-title" content="Fieldrop">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
@@ -153,7 +154,10 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 <script src="config.js?v=1.3.0"></script>
 <script>
 {
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
+// Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
+const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
+const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
@@ -167,7 +171,7 @@ const DB = (() => {
   let db = null; const mem = { fiches: new Map(), cloisos: new Map(), fichiers: new Map(), meta: new Map() };
   const open = () => new Promise(res => {
     try {
-      const r = indexedDB.open('centre-pro', 2);
+      const r = indexedDB.open('centre-pro', 2); // nom technique gardé (ancien nom de l'appli) : ne pas changer, sinon les données locales sont perdues
       r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
       r.onsuccess = () => { db = r.result; res(true); };
       r.onerror = () => res(false);
@@ -257,8 +261,11 @@ function barre(titre, sous, retour, extra = '') {
 const icoFiche = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="78" cy="78" r="44" fill="none" stroke="var(--soft)" stroke-width="10"/><path d="M78 78 L78 34" stroke="var(--paint)" stroke-width="6" stroke-linecap="round"/><path d="M78 78 L112 60" stroke="var(--forest)" stroke-width="6" stroke-linecap="round" opacity=".5"/><circle cx="78" cy="78" r="6" fill="var(--forest)"/></svg>`;
 const icoCloiso = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M30 120 L70 10 L120 30 L120 120Z" fill="var(--soft)"/><g stroke="var(--paint)" stroke-width="5" stroke-linecap="round"><path d="M52 112 L118 82"/><path d="M60 88 L118 62"/><path d="M68 64 L118 42"/></g></svg>`;
 function vueAccueil() {
-  barre('Centre Pro', 'Outils terrain', false, `<span class="ver">v${VERSION}</span>`);
-  $('#app').innerHTML = `
+  barre('Fieldrop', 'Outils terrain', false, `<span class="ver">v${VERSION}</span>`);
+  $('#app').innerHTML = `${ANCIENNE_ADRESSE ? `
+  <div class="card" style="border:2px solid var(--paint);margin-bottom:14px"><b>Centre Pro devient Fieldrop et change d'adresse</b>
+  <p class="small" style="margin:6px 0 10px">Cette adresse va bientôt cesser de fonctionner. Les données de cet appareil ne suivent pas toutes seules : <b>synchronise d'abord</b> (ou exporte une sauvegarde ci-dessous), puis ouvre la nouvelle adresse, connecte-toi et réinstalle l'appli.</p>
+  <div class="row"><button class="btn pri" data-act="cSync">Synchroniser maintenant</button><a class="btn paint" style="text-decoration:none" href="${NOUVELLE_ADRESSE}" target="_blank" rel="noopener">Ouvrir Fieldrop</a></div></div>` : ''}
   <div class="tiles">
     <button class="tile" data-act="go" data-v="fiches"><b>Fiches relascopiques</b><span class="muted small">Tour relascopique, moyennes, martelage, export Excel</span><div class="n">${S.fiches.length}</div>${icoFiche}</button>
     <button class="tile" data-act="go" data-v="cloisos"><b>Cloisos</b><span class="muted small">Couche Relevé → cloisos redressés sur le plan</span><div class="n">${S.cloisos.length}</div>${icoCloiso}</button>
@@ -473,7 +480,7 @@ async function envoyerFiche(f) {
 async function recevoirFiches() {
   const file = await choisirFichier('.json,application/json'); if (!file) return;
   let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible.'); }
-  if (d.app !== 'centre-pro' || !Array.isArray(d.fiches)) return toast(d.app === 'centre-pro' ? 'C\'est une sauvegarde complète : importe-la depuis l\'accueil.' : 'Ce fichier ne vient pas de Centre Pro.');
+  if (d.app !== 'centre-pro' || !Array.isArray(d.fiches)) return toast(d.app === 'centre-pro' ? 'C\'est une sauvegarde complète : importe-la depuis l\'accueil.' : 'Ce fichier ne vient pas de Fieldrop (ni de Centre Pro).');
   let bilan = [];
   for (const recu of d.fiches) {
     CP.migrerFiche(recu, d.de || '');
@@ -1034,7 +1041,7 @@ async function exportPDF() {
       if (p.numeros) { const a = toPdf(CP.appliquer(p.T, g[0])); page.drawText(String(l.numero), { x: a[0] + 2, y: a[1] + 2, size: 6.5, font, color: rgb(0.08, 0.13, 0.1) }); }
     });
     const nom = `Cloisos_${(p.foret || '').replace(/[\\/:*?"<>|]+/g, '-')}_${p.parcelle || 'parcelle'}.pdf`.replace(/_+/g, '_');
-    out.setTitle('Cloisos parcelle ' + (p.parcelle || '')); out.setProducer('Centre Pro ' + VERSION);
+    out.setTitle('Cloisos parcelle ' + (p.parcelle || '')); out.setProducer('Fieldrop ' + VERSION);
     await telecharger(nom, new Blob([await out.save()], { type: 'application/pdf' }));
   } catch (e) { toast('Export PDF impossible : ' + e.message); }
 }
@@ -1203,13 +1210,14 @@ const Sync = (() => {
 async function exportTout() {
   const fichiers = [];
   for (const p of S.cloisos) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
+  // app: 'centre-pro' gardé volontairement (ancien nom) : compatibilité avec les sauvegardes existantes et les collègues pas encore à jour
   const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), fichiers };
-  await telecharger(`CentrePro_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+  await telecharger(`Fieldrop_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 }
 async function importTout() {
   const f = await choisirFichier('.json,application/json'); if (!f) return;
   try {
-    const d = JSON.parse(await f.text()); if (d.app !== 'centre-pro') throw new Error('ce fichier ne vient pas de Centre Pro');
+    const d = JSON.parse(await f.text()); if (d.app !== 'centre-pro') throw new Error('ce fichier ne vient pas de Fieldrop (ni de Centre Pro)');
     let nf = 0, nc = 0;
     for (const r of d.fichiers || []) await DB.put('fichiers', { id: r.id, nom: r.nom, blob: new Blob([b64ToBytes(r.b64)], { type: r.type }) });
     for (const x of d.fiches || []) { const cur = S.fiches.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('fiches', x); nf++; } }
