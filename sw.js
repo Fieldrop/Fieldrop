@@ -1,8 +1,8 @@
-/* Centre Pro — fonctionnement hors ligne et mises à jour.
+/* Fieldrop (ex-Centre Pro) — fonctionnement hors ligne et mises à jour.
    La page (index.html) est demandée au réseau en premier : une nouvelle version arrive dès qu'il y a du réseau.
    Les autres fichiers portent le numéro de version (?v=…) : ils sont gardés en cache et remplacés à chaque version. */
-const VERSION = '1.3.0';
-const CACHE = 'centre-pro-' + VERSION;
+const VERSION = '1.4.0';
+const CACHE = 'fieldrop-' + VERSION;
 const v = f => f + '?v=' + VERSION;
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png',
   v('core.js'), v('config.js'), v('modele.js'), v('lib/jszip.js'), v('lib/pdf-lib.js'), v('lib/pdf.js'), v('lib/pdf.worker.js'), v('lib/firebase-sync.js')];
@@ -29,8 +29,9 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       try {
         const r = await delai(fetch(new Request(req.url.split('?')[0], { cache: 'no-store' })), 4000);
-        if (r.ok) { const c = await caches.open(CACHE); c.put('./', r.clone()); }
-        return r;
+        if (r.ok) { const c = await caches.open(CACHE); c.put('./', r.clone()); return r; }
+        // 404 ou erreur serveur (ex. ancienne adresse fermée) : on garde la version en cache pour ne pas perdre l'accès aux données
+        return (await caches.match('./')) || r;
       } catch (err) { return (await caches.match('./')) || (await caches.match('index.html')) || Response.error(); }
     })());
     return;

@@ -1,4 +1,4 @@
-/* Centre Pro — configuration. firebase : bloc firebaseConfig de la console Firebase (null = synchro désactivée). */
+/* Fieldrop (ex-Centre Pro) — configuration. firebase : bloc firebaseConfig de la console Firebase (null = synchro désactivée). */
 self.CP_CONFIG = {
   firebase: {
     apiKey: "AIzaSyC8qNz7UCIktzMXZEQaJHDCYEn39uu3udg",

@@ -1,4 +1,4 @@
-# Centre Pro
+# Fieldrop
 
 Appli web de terrain pour l'ONF, utilisable hors ligne et installable depuis Chrome (Android, iPhone, PC).
 
@@ -7,6 +7,8 @@ Appli web de terrain pour l'ONF, utilisable hors ligne et installable depuis Chr
 - **Synchro** : compte @onf.fr (Firebase), chacun ne voit que ses données.
 - **Partage entre collègues** : une fiche s'envoie en fichier ; la même parcelle se fusionne sans perte, chaque placette garde son auteur.
 
-Adresse : https://lekiwish1.github.io/Centre-Pro/
+Adresse : https://fieldrop.github.io/Fieldrop/
 
-Version 1.3.0
+Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les identifiants techniques `centre-pro` (base locale IndexedDB, champ `app` des fichiers exportés, projet Firebase) sont gardés volontairement pour ne perdre aucune donnée.
+
+Version 1.4.0

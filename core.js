@@ -1,4 +1,4 @@
-/* Centre Pro — logique métier (sans interface). Utilisable dans le navigateur et dans Node pour les tests. */
+/* Fieldrop (ex-Centre Pro) — logique métier (sans interface). Utilisable dans le navigateur et dans Node pour les tests. */
 (function (root) {
   'use strict';
   const ESS = ['CHE', 'HET', 'AF', 'AR'];
