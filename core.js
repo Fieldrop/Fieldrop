@@ -24,6 +24,68 @@
     if (!f.placettesSupprimees) { f.placettesSupprimees = []; ch = true; }
     return ch;
   }
+  /* ---------- Données venues d'ailleurs (fichier reçu, sauvegarde, synchro) ----------
+     Les champs connus sont remis au bon type (texte, nombre, date) avant tout affichage : une fiche piégée
+     ne peut ni casser l'appli ni injecter du HTML. Une donnée déjà correcte ressort identique ; les champs inconnus sont gardés. */
+  const txt = v => typeof v === 'string' ? v : (typeof v === 'number' && isFinite(v)) || typeof v === 'boolean' ? String(v) : '';
+  const nb = v => typeof v === 'number' ? (isFinite(v) ? v : null) : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null;
+  const ident = v => typeof v === 'string' && v && v.length <= 200 ? v : typeof v === 'number' && isFinite(v) ? String(v) : null;
+  const dateISO = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  const tps = v => nb(v) ?? 0;
+  const objet = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const tableau = v => Array.isArray(v) ? v : [];
+  function assainirFiche(f) {
+    if (!objet(f)) return null;
+    const id = ident(f.id); if (!id) return null;
+    if (f.supprime) return { id, supprime: true, modifie: tps(f.modifie) };
+    f.id = id;
+    ['foret', 'parcelle', 'commentaires', 'regeneration', 'travaux'].forEach(k => (f[k] = txt(f[k])));
+    f.date = dateISO(f.date); f.surface = nb(f.surface);
+    f.placettes = tableau(f.placettes).filter(objet).map((p, i) => {
+      const g = {}; ESS.forEach(e => { const a = tableau(p.g && p.g[e]); g[e] = [0, 1, 2].map(k => nb(a[k])); });
+      p.g = g; p.taillis = nb(p.taillis); p.id = ident(p.id) || nid('pl'); p.n = Number.isInteger(p.n) ? p.n : i + 1;
+      if (p.auteur !== undefined) p.auteur = txt(p.auteur);
+      if (p.modifie !== undefined) p.modifie = tps(p.modifie);
+      return p;
+    });
+    if (!f.placettes.length) f.placettes = [placetteVide(1)];
+    f.placettesSupprimees = tableau(f.placettesSupprimees).map(ident).filter(Boolean);
+    const pr = {}; ESS.forEach(e => { const a = tableau(f.prelev && f.prelev[e]); pr[e] = [0, 1, 2].map(k => nb(a[k])); });
+    f.prelev = pr; f.prelevTaillis = nb(f.prelevTaillis);
+    if (f.cree !== undefined) f.cree = tps(f.cree);
+    f.modifie = tps(f.modifie);
+    return f;
+  }
+  const point = q => Array.isArray(q) && q.length >= 2 && typeof q[0] === 'number' && typeof q[1] === 'number' && isFinite(q[0]) && isFinite(q[1]);
+  const points = a => tableau(a).filter(point).map(q => [q[0], q[1]]);
+  function assainirCloiso(p) {
+    if (!objet(p)) return null;
+    const id = ident(p.id); if (!id) return null;
+    if (p.supprime) return { id, supprime: true, modifie: tps(p.modifie) };
+    p.id = id;
+    ['nom', 'foret', 'parcelle', 'prj'].forEach(k => (p[k] = txt(p[k])));
+    p.lignes = tableau(p.lignes).filter(objet).map((l, i) => {
+      const n = nb(l.id); l.id = n === null ? 100000 + i : n;
+      l.numero = txt(l.numero); l.obs = txt(l.obs); l.pts = points(l.pts);
+      if (l.manuel !== undefined) { if (Array.isArray(l.manuel)) l.manuel = points(l.manuel); else delete l.manuel; }
+      if (!['droit', 'lisse', 'brut', 'masque', 'manuel'].includes(l.mode)) l.mode = 'droit';
+      if (l.mode === 'manuel' && !(l.manuel && l.manuel.length >= 2)) l.mode = 'droit';
+      if (l.rendu !== undefined && !['droite', 'courbe', 'lisse'].includes(l.rendu)) l.rendu = 'droite';
+      if (l.ext !== undefined && l.ext !== null) l.ext = Array.isArray(l.ext) ? [nb(l.ext[0]) || 0, nb(l.ext[1]) || 0] : null;
+      return l;
+    }).filter(l => l.pts.length >= 2 || (l.manuel && l.manuel.length >= 2));
+    ['parallele', 'numeros', 'brut'].forEach(k => { if (p[k] !== undefined) p[k] = !!p[k]; });
+    if (p.plan !== undefined && p.plan !== null) {
+      if (!objet(p.plan)) p.plan = null;
+      else { const q = p.plan; q.fichierId = ident(q.fichierId) || ''; q.type = q.type === 'pdf' ? 'pdf' : 'image'; q.nomFichier = txt(q.nomFichier);
+        q.page = Number.isInteger(q.page) && q.page > 0 ? q.page : 1; q.nbPages = Number.isInteger(q.nbPages) && q.nbPages > 0 ? q.nbPages : 1;
+        q.den = nb(q.den); q.verrou = !!q.verrou; }
+    }
+    if (p.T !== undefined && p.T !== null && !(objet(p.T) && ['ox', 'oy', 's', 'rot', 'tx', 'ty'].every(k => typeof p.T[k] === 'number' && isFinite(p.T[k])))) p.T = null;
+    if (p.cree !== undefined) p.cree = tps(p.cree);
+    p.modifie = tps(p.modifie);
+    return p;
+  }
   const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   /* Même parcelle = même forêt, même parcelle, même année de diagnostic */
   function cleFiche(f) { return normTxt(f.foret).replace(/^f[cdr](?=[a-z])/, '') + '|' + normTxt(f.parcelle) + '|' + String(f.date || '').slice(0, 4); }
@@ -143,7 +205,7 @@
 
   /* ---------- Export Excel dans le modèle d'origine ---------- */
   const colL = i => String.fromCharCode(65 + i);
-  function xmlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function xmlEsc(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function setCell(xml, ref, val) {
     if (val === null || val === undefined || val === '') return xml;
     const re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)');
@@ -219,7 +281,8 @@
   /* ---------- Shapefile : lecture ---------- */
   function lireDBF(buf) {
     const dv = new DataView(buf);
-    const nrec = dv.getUint32(4, true), hlen = dv.getUint16(8, true), rlen = dv.getUint16(10, true);
+    const hlen = dv.getUint16(8, true), rlen = dv.getUint16(10, true);
+    const nrec = rlen ? Math.min(dv.getUint32(4, true), Math.floor(Math.max(0, buf.byteLength - hlen) / rlen)) : 0; // fichier tronqué ou piégé : pas de boucle sans fin
     const fields = []; let off = 32;
     const u8 = new Uint8Array(buf);
     while (u8[off] !== 0x0d && off < hlen - 1) {
@@ -243,9 +306,10 @@
     const dv = new DataView(buf);
     const type = dv.getInt32(32, true);
     if (![3, 13, 23].includes(type)) throw new Error('La couche n\'est pas une couche de lignes (type ' + type + ').');
-    const len = dv.getInt32(24, false) * 2; let off = 100; const out = [];
-    while (off < len) {
+    const len = Math.min(dv.getInt32(24, false) * 2, buf.byteLength); let off = 100; const out = [];
+    while (off + 12 <= len) {
       const clen = dv.getInt32(off + 4, false) * 2; const o = off + 8;
+      if (clen < 0) throw new Error('Fichier .shp abîmé.');
       const st = dv.getInt32(o, true);
       if (st !== 0) {
         const np = dv.getInt32(o + 36, true), npt = dv.getInt32(o + 40, true);
@@ -569,7 +633,7 @@
     return { shp: new Uint8Array(shp.buffer), shx: new Uint8Array(shx.buffer), dbf, prj: prj || PRJ93, cpg: 'UTF-8' };
   }
 
-  const API = { ESS, ESS_NOM, CL, MAX_PLACETTES, placetteVide, migrerFiche, cleFiche, memeParcelleAnnee, fusionnerFiches, resumeAuteurs, normTxt, nouvelleFiche, placetteUtilisee, statsPlacette, statsFiche, comparerFiches,
+  const API = { ESS, ESS_NOM, CL, MAX_PLACETTES, placetteVide, migrerFiche, assainirFiche, assainirCloiso, cleFiche, memeParcelleAnnee, fusionnerFiches, resumeAuteurs, normTxt, nouvelleFiche, placetteUtilisee, statsPlacette, statsFiche, comparerFiches,
     ecrituresExcel, exporterExcel, nomFichierFiche, lireZipSHP, lireSHP, lireDBF, prjEstMetrique, analyserLigne, geometrie, geometrieBase, prolonger, raccorder, rendre, catmullRom, pointsModifiables, renduDepuisMode, douglasPeucker, angleDominant,
     angleParallelePour, entraxes, mediane, longueur, lisser, appliquer, inverser, calage2Points, pxParMetre, ecrireSHP, setCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CP = API;
