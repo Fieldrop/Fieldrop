@@ -162,6 +162,32 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .key:active{background:var(--soft);transform:translateY(1px)}
 .key.alt{border-bottom-color:var(--line);font-weight:700;font-size:16px;color:var(--mute)}
 .keys.diam .key{min-height:70px}.keys.diam .key b{font-size:30px}
+.tabs.inv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tabs.inv button{padding:0 2px;min-height:48px;font-size:13.5px}
+.rtete{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+.rtete button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:84px;border-radius:14px;border:2px solid var(--forestbg);background:var(--card);padding:6px}
+.rtete span{font-size:12.5px;color:var(--mute)}.rtete b{font-size:30px;line-height:1.05}.rtete small{font-size:12px;color:var(--mute)}
+.rbloc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.rlab{font-size:13.5px;font-weight:700;color:var(--mute);margin-bottom:6px}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.big.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.big.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.big button{min-height:54px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:15px;padding:0 4px;line-height:1.1;overflow-wrap:anywhere}
+.big.c4 button{font-size:14px}
+.big button.on{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
+input.rin{min-height:50px;font-size:17px}
+.chips button.on{border:2px solid var(--paint);color:var(--paintink)}
+.stepper{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px;align-items:center}
+.stepper button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:30px;font-weight:700}
+.stepper b{text-align:center;font-size:32px;font-variant-numeric:tabular-nums}
+.lastbar.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.act{min-height:66px;border-radius:16px;border:0;font-size:24px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.act small{font-size:11.5px;font-weight:600}
+.act.a-del{background:var(--soft);color:var(--danger)}.act.a-fin{background:var(--forestbg);color:#fff}.act.a-ok{background:var(--paint);color:#1a0d05;font-size:30px}
+.key.sel{border-color:var(--paint);border-bottom-color:var(--paint)}
+.prow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prow span{color:var(--mute)}
+.item.big1{min-height:58px}.item.big1 b{font-size:17px}
+.lienret{background:none;border:0;color:var(--forest);font-weight:700;padding:0;min-height:32px}
 .lastbar{position:fixed;left:0;right:0;bottom:0;z-index:16;background:var(--card);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
 .lastbar .t{flex:1;font-size:15px;line-height:1.25}.lastbar .t b{font-size:18px}
 .lastbar .ok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--paint);color:#1a0d05;font-weight:800;margin-right:6px;font-size:14px}
@@ -184,14 +210,14 @@ td.z{color:var(--mute)}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.5.0"></script>
-<script src="modele.js?v=1.5.0"></script>
-<script src="core.js?v=1.5.0"></script>
-<script src="inventaire.js?v=1.5.0"></script>
-<script src="config.js?v=1.5.0"></script>
+<script src="lib/jszip.js?v=1.5.1"></script>
+<script src="modele.js?v=1.5.1"></script>
+<script src="core.js?v=1.5.1"></script>
+<script src="inventaire.js?v=1.5.1"></script>
+<script src="config.js?v=1.5.1"></script>
 <script>
 {
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -230,8 +256,8 @@ const DB = (() => {
 
 /* ---------- État ---------- */
 const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '',
-  inventaires: [], inv: null, invOnglet: 'saisie', invEss: null, invStatut: '', invUG: '', invDerniere: null, invTout: false,
-  invSynth: { axe: 'ess', filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null } };
+  inventaires: [], inv: null, invOnglet: 'saisie', invSaisie: { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false }, invDest: '', invUG: '', invDerniere: null, invTout: false,
+  invSynth: { vue: null, filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null } };
 const saveTimers = {}, enAttente = {};
 function sauver(store, obj) {
   obj.modifie = Date.now();
@@ -1191,135 +1217,153 @@ async function creerInventaire(fiche) {
   const inv = INV.nouvelInventaire(fiche);
   if (!fiche) { const last = S.inventaires.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) { inv.foret = last.foret; inv.essences = last.essences.slice(); inv.essPerso = JSON.parse(JSON.stringify(last.essPerso)); inv.calcul = JSON.parse(JSON.stringify(last.calcul)); } }
   S.inventaires.push(inv); await DB.put('inventaires', nettoyer(inv)); Sync.plusTard();
-  ouvrirInventaire(inv.id, fiche ? 'saisie' : 'infos');
+  ouvrirInventaire(inv.id, fiche ? 'saisie' : 'param');
   if (!fiche) setTimeout(() => document.querySelector('[data-ichamp="parcelle"]')?.focus(), 50);
 }
 function ouvrirInventaire(id, onglet = 'saisie') {
   S.inv = S.inventaires.find(i => i.id === id); if (!S.inv) return;
-  S.invOnglet = onglet; S.invEss = null; S.invStatut = S.inv.statutDefaut || ''; S.invUG = ''; S.invDerniere = null; S.invTout = false;
+  S.invOnglet = onglet; S.invDerniere = null; S.invTout = false; S.invSynth.vue = null;
+  S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false };
+  S.invDest = ''; S.invUG = '';
   S.vue = 'inventaire'; window.scrollTo(0, 0); vueInventaire();
   if (S.inv.gps) GPS.start();
 }
+const ONGLETS_INV = [['saisie', 'Saisie'], ['tiges', 'Tiges'], ['synthese', 'Synthèses'], ['param', 'Paramètres']];
 function vueInventaire() {
   const inv = S.inv;
   barre(titreInv(inv), inv.foret, true, `<button data-act="i:menu" aria-label="Actions">&#8942;</button>`);
-  const onglets = [['saisie', 'Saisie'], ['tiges', 'Tiges'], ['synthese', 'Synthèse'], ['infos', 'Infos']];
-  $('#app').innerHTML = `<div class="tabs" role="tablist" style="margin-top:0">${onglets.map(([k, t]) => `<button role="tab" aria-selected="${S.invOnglet === k}" data-act="i:onglet" data-v="${k}">${t}</button>`).join('')}</div><div id="ipanel"></div>`;
+  $('#app').innerHTML = `<div class="tabs inv" role="tablist" style="margin-top:0">${ONGLETS_INV.map(([k, t]) => `<button role="tab" aria-selected="${S.invOnglet === k}" data-act="i:onglet" data-v="${k}">${t}</button>`).join('')}</div><div id="ipanel"></div>`;
   panelInv();
 }
 function panelInv() {
   const el = $('#ipanel'); if (!el) return;
-  ({ saisie: panelSaisie, tiges: panelTiges, synthese: panelSynthInv, infos: panelInfosInv })[S.invOnglet](el);
-  majLastbar();
+  document.querySelectorAll('.tabs.inv button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.invOnglet));
+  ({ saisie: panelSaisie, tiges: panelTiges, synthese: panelSynthInv, param: panelParamInv })[S.invOnglet](el);
+  majBarreActions();
+}
+/* Retour (flèche du haut) : une étape en arrière dans la saisie ou les synthèses, sinon on quitte l'inventaire */
+function retourInv() {
+  const Z = S.invSaisie;
+  if (S.invOnglet === 'saisie' && Z.etape === 'recap') { if (Z.editId) { allerOnglet(Z.depuis); return true; } Z.etape = 'diam'; panelInv(); return true; }
+  if (S.invOnglet === 'saisie' && Z.etape !== 'ess') { Z.etape = Z.retourRecap ? 'recap' : 'ess'; Z.retourRecap = false; panelInv(); return true; }
+  if (S.invOnglet === 'synthese' && S.invSynth.vue) { S.invSynth.vue = null; panelInv(); window.scrollTo(0, 0); return true; }
+  return false;
+}
+function allerOnglet(k) {
+  S.invOnglet = k; S.invSynth.vue = null;
+  if (k === 'saisie' || S.invSaisie.editId) S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false };
+  panelInv(); window.scrollTo(0, 0);
 }
 
-/* ---------- Saisie : essence puis diamètre ---------- */
+/* ---------- Saisie : 1. essence  2. diamètre  3. récap tige ---------- */
 function panelSaisie(el) {
-  const inv = S.inv;
-  const parEss = {}; inv.tiges.forEach(t => (parEss[t.e] = (parEss[t.e] || 0) + INV.nbTiges(t)));
-  const crumb = `<div class="crumb"><span>${esc(titreInv(inv))}</span><span class="sep">›</span>${S.invEss ? `<b>${esc(S.invEss)}</b><span class="muted small">${esc(INV.nomEss(S.invEss, inv.essPerso))}</span><span class="sep">›</span><b>Diamètre</b>` : '<b>Essence</b>'}<span class="gps" id="gpsEtat"></span></div>`;
-  const statuts = `<div class="mode statuts" role="group" aria-label="Statut des prochaines tiges">${INV.STATUTS.map(([k, t]) => `<button class="${S.invStatut === k ? 'on' : ''}" data-act="i:statut" data-v="${k}">${t}</button>`).join('')}</div>`;
-  let grille;
-  if (!S.invEss) grille = `<div class="keys">${inv.essences.map(c => `<button class="key" data-act="i:ess" data-v="${esc(c)}"><b>${esc(c)}</b><small>${esc(INV.nomEss(c, inv.essPerso))}</small>${parEss[c] ? `<i>${parEss[c]}</i>` : ''}</button>`).join('')}<button class="key alt" data-act="i:essAutre">+ Autre</button></div>`;
-  else grille = `<div class="keys diam">${INV.classes(inv.dMin, inv.dMax).map(d => `<button class="key" data-act="i:diam" data-v="${d}"><b>${d}</b></button>`).join('')}<button class="key alt" data-act="i:diamAutre">Autre Ø</button><button class="key alt" data-act="i:essRetour" style="grid-column:span 2">← Changer d'essence</button></div>`;
-  el.innerHTML = crumb + statuts + grille + `<p class="small muted">${fmt(nbInv(inv), 0)} tige${nbInv(inv) > 1 ? 's' : ''} saisie${nbInv(inv) > 1 ? 's' : ''}. Touchez l'essence puis le diamètre : la tige est enregistrée aussitôt${inv.gps ? ' avec sa position GPS' : ''}. Le statut choisi au-dessus s'applique aux tiges suivantes.</p>`;
+  const inv = S.inv, Z = S.invSaisie, b = Z.b;
+  const crumb = `<div class="crumb"><span>${esc(titreInv(inv))}</span><span class="sep">›</span>${b?.e && Z.etape !== 'ess' ? `<b>${esc(b.e)}</b>` : '<b>Essence</b>'}${Z.etape === 'diam' ? '<span class="sep">›</span><b>Diamètre</b>' : ''}${Z.etape === 'recap' ? `<span class="sep">›</span><b>${b.d}</b><span class="sep">›</span><b>${Z.editId ? 'Tige n° ' + (inv.tiges.findIndex(t => t.id === Z.editId) + 1) : 'Récap tige'}</b>` : ''}<span class="gps" id="gpsEtat"></span></div>`;
+  if (Z.etape === 'ess') {
+    const parEss = {}; inv.tiges.forEach(t => (parEss[t.e] = (parEss[t.e] || 0) + INV.nbTiges(t)));
+    const der = inv.tiges.find(t => t.id === S.invDerniere);
+    el.innerHTML = crumb + (der ? `<button class="item tg" data-act="i:tige" data-id="${esc(der.id)}" style="margin-bottom:10px;min-height:48px"><span class="t"><span class="muted small">Dernière tige</span> <b>${esc(libTige(der))}</b> <span class="muted small">${esc(INV.STATUT_NOM[der.s || ''])}</span></span><span class="small" style="color:var(--paintink);font-weight:700">Corriger</span></button>` : '')
+      + `<div class="keys">${inv.essences.map(c => `<button class="key" data-act="i:ess" data-v="${esc(c)}"><b>${esc(c)}</b><small>${esc(INV.nomEss(c, inv.essPerso))}</small>${parEss[c] ? `<i>${parEss[c]}</i>` : ''}</button>`).join('')}<button class="key alt" data-act="i:essAutre">+ Autre</button></div>
+      <p class="small muted">${fmt(nbInv(inv), 0)} tige${nbInv(inv) > 1 ? 's' : ''} saisie${nbInv(inv) > 1 ? 's' : ''}. Choisis l'essence, puis le diamètre, puis complète la tige.</p>`;
+  } else if (Z.etape === 'diam') {
+    el.innerHTML = crumb + `<div class="keys diam">${INV.classes(inv.dMin, inv.dMax).map(d => `<button class="key ${b.d === d && Z.retourRecap ? 'sel' : ''}" data-act="i:diam" data-v="${d}"><b>${d}</b></button>`).join('')}<button class="key alt" data-act="i:diamAutre">Autre Ø</button></div>`;
+  } else el.innerHTML = crumb + recapHTML();
   majGps();
 }
-function majLastbar() {
-  let bar = $('#lastbar');
-  if (S.vue !== 'inventaire' || S.invOnglet !== 'saisie') { bar?.remove(); return; }
-  if (!bar) { bar = document.createElement('div'); bar.id = 'lastbar'; bar.className = 'lastbar'; document.body.appendChild(bar); }
-  const t = S.inv.tiges.find(x => x.id === S.invDerniere);
-  bar.innerHTML = t ? `<span class="t"><span class="ok">✓</span><b>${esc(libTige(t))}</b> <span class="muted small">${esc(INV.STATUT_NOM[t.s || ''])}${t.g ? ' · GPS' : ''}</span></span><button class="btn" data-act="i:annuler">Annuler</button><button class="btn pri" data-act="i:tige" data-id="${esc(t.id)}">Détails</button>`
-    : `<span class="t muted">${fmt(nbInv(S.inv), 0)} tige${nbInv(S.inv) > 1 ? 's' : ''} dans cet inventaire</span><button class="btn" data-act="i:onglet" data-v="synthese">Synthèse</button>`;
-}
-function ajouterTige(d) {
+function nouveauBrouillon(e) {
   const inv = S.inv;
-  const t = INV.nouvelleTige({ e: S.invEss, d, s: S.invStatut, u: S.invUG, g: inv.gps ? GPS.courant() : undefined, a: S.profil });
-  inv.tiges.push(t); S.invDerniere = t.id; S.invEss = null;
+  return { e, d: null, n: 1, s: inv.statutDefaut || '', q: '', et: '', p: S.invDest || '', u: S.invUG || '', no: '', g: undefined, a: S.profil };
+}
+function recapHTML() {
+  const inv = S.inv, Z = S.invSaisie, b = Z.b;
+  const grp = (k, opts, cls = '') => `<div class="big ${cls}" data-bgrp="${k}">${opts.map(([v, l]) => `<button type="button" class="${(b[k] || '') === v ? 'on' : ''}" data-act="i:bset" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
+  const dests = [...new Set([...inv.tiges.map(x => x.p).filter(Boolean).reverse(), ...INV.DESTINATIONS])].slice(0, 8);
+  const ugl = [...new Set([inv.parcelle, ...INV.ugs(inv)].filter(Boolean))];
+  const gpsTxt = b.g ? `${b.g[0]}, ${b.g[1]}${b.g[2] !== undefined ? ' (±' + b.g[2] + ' m)' : ''}` : 'aucune position';
+  return `<div class="rtete"><button data-act="i:changerEss"><span>Essence</span><b>${esc(b.e)}</b><small>${esc(INV.nomEss(b.e, inv.essPerso))}</small></button><button data-act="i:changerDiam"><span>Diamètre</span><b>${b.d}</b><small>cm</small></button></div>
+  <div class="rbloc"><div class="rlab">Réservée / Bio</div>${grp('s', INV.STATUTS, 'c3')}</div>
+  <div class="rbloc"><div class="rlab">Prédestination</div>
+    <div class="row" style="flex-wrap:nowrap"><input type="text" class="rin" data-bin="p" list="destList" value="${esc(b.p || '')}" placeholder="Choisir ou écrire" style="flex:1"><button class="btn" data-act="i:bclear" data-k="p" aria-label="Effacer">✕</button></div>
+    <div class="chips" style="margin-top:6px">${dests.map(x => `<button type="button" class="${b.p === x ? 'on' : ''}" data-act="i:bset" data-k="p" data-v="${esc(x)}" style="padding:0 12px;font-size:14px">${esc(x)}</button>`).join('')}</div></div>
+  <div class="rbloc"><div class="rlab">Qualité arbre</div>${grp('q', INV.QUALITES.map(q => [q, q]), 'c4')}</div>
+  <div class="rbloc"><div class="rlab">État</div>${grp('et', INV.ETATS.map(q => [q, q]))}</div>
+  <div class="rbloc"><div class="rlab">Nombre de tiges</div><div class="stepper"><button data-act="i:nb" data-v="-1" aria-label="Moins">−</button><b id="bN">${b.n}</b><button data-act="i:nb" data-v="1" aria-label="Plus">+</button></div></div>
+  <div class="rbloc"><div class="rlab">Parcelle / UG</div><div class="row" style="flex-wrap:nowrap"><input type="text" class="rin" data-bin="u" list="ugList" value="${esc(b.u || '')}" placeholder="${esc(inv.parcelle || 'Parcelle')}" style="flex:1"><button class="btn" data-act="i:bclear" data-k="u" aria-label="Effacer">✕</button></div></div>
+  <div class="rbloc"><div class="rlab">Note (charges d'exploitation, défaut…)</div><input type="text" class="rin" data-bin="no" value="${esc(b.no || '')}"></div>
+  <div class="rbloc"><div class="rlab">GPS</div><div class="row" style="flex-wrap:nowrap"><span id="bGps" style="flex:1">${esc(gpsTxt)}</span><button class="btn" data-act="i:bgps">Reprendre</button>${b.g ? '<button class="btn" data-act="i:bclear" data-k="g" aria-label="Effacer la position">✕</button>' : ''}</div></div>
+  <datalist id="destList">${[...new Set([...inv.tiges.map(x => x.p).filter(Boolean), ...INV.DESTINATIONS])].map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="ugList">${ugl.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+}
+/* Barre d'actions du récap : Supprimer / FIN / Valider */
+function majBarreActions() {
+  let bar = $('#lastbar');
+  const actif = S.vue === 'inventaire' && S.invOnglet === 'saisie' && S.invSaisie.etape === 'recap';
+  if (!actif) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'lastbar'; bar.className = 'lastbar acts'; document.body.appendChild(bar); }
+  bar.innerHTML = `<button class="act a-del" data-act="i:bsuppr" aria-label="${S.invSaisie.editId ? 'Supprimer la tige' : 'Abandonner cette tige'}">🗑<small>${S.invSaisie.editId ? 'Supprimer' : 'Abandonner'}</small></button><button class="act a-fin" data-act="i:bfin">FIN<small>valider et voir les synthèses</small></button><button class="act a-ok" data-act="i:bok">✓<small>Valider</small></button>`;
+}
+function validerBrouillon() {
+  const inv = S.inv, Z = S.invSaisie, b = Z.b;
+  if (!(b.d > 0)) { toast('Choisis un diamètre.'); return false; }
+  const t = INV.nouvelleTige({ ...b, n: Math.max(1, Math.round(b.n || 1)) });
+  if (Z.editId) { t.id = Z.editId; const k = inv.tiges.findIndex(y => y.id === Z.editId); if (k >= 0) inv.tiges[k] = t; else inv.tiges.push(t); }
+  else inv.tiges.push(t);
+  S.invDerniere = t.id; S.invDest = b.p || ''; S.invUG = b.u || '';
   sauver('inventaires', inv);
   try { navigator.vibrate && navigator.vibrate(15); } catch (x) {}
-  panelInv(); $('#lastbar')?.classList.remove('flash'); void $('#lastbar')?.offsetWidth; $('#lastbar')?.classList.add('flash');
-  if (inv.recap) ouvrirTige(t.id);
+  toast('Tige ' + libTige(t) + (Z.editId ? ' modifiée' : ' enregistrée'));
+  return true;
 }
 function choisirAutreEssence() {
   const inv = S.inv, deja = new Set(inv.essences);
   const autres = [...INV.ESSENCES, ...inv.essPerso].filter(e => !deja.has(e.c));
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Autre essence</h3><p class="small muted">Elle sera ajoutée à la grille de cet inventaire. Pour une essence absente de la liste, va dans l'onglet Infos.</p>
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Autre essence</h3><p class="small muted">Elle sera ajoutée à la grille de cet inventaire. Pour une essence absente de la liste, va dans Paramètres.</p>
   <div class="esschips">${autres.map(e => `<button data-m="${esc(e.c)}" title="${esc(e.nom)}">${esc(e.c)} <span class="muted small" style="font-weight:400">${esc(e.nom)}</span></button>`).join('') || '<span class="muted">Toutes les essences sont déjà dans la grille.</span>'}</div>
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-m="">Annuler</button></div></div>`;
   m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (!b?.dataset.m) return;
-    inv.essences.push(b.dataset.m); S.invEss = b.dataset.m; sauver('inventaires', inv); panelInv(); });
+    inv.essences.push(b.dataset.m); sauver('inventaires', inv); choisirEss(b.dataset.m); });
   $('#layer').appendChild(m);
+}
+function choisirEss(c) {
+  const Z = S.invSaisie;
+  if (Z.retourRecap && Z.b) { Z.b.e = c; Z.etape = 'recap'; Z.retourRecap = false; }
+  else { Z.b = nouveauBrouillon(c); Z.etape = 'diam'; }
+  panelInv(); window.scrollTo(0, 0);
+}
+function choisirDiam(d) {
+  const Z = S.invSaisie, inv = S.inv;
+  Z.b.d = d;
+  if (!Z.retourRecap && !Z.editId) Z.b.g = inv.gps ? GPS.courant() : undefined; // position prise au moment de la mesure
+  Z.etape = 'recap'; Z.retourRecap = false; panelInv(); window.scrollTo(0, 0);
 }
 function saisirDiametre() {
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(S.invEss)} : diamètre</h3><label class="f">Diamètre mesuré (cm), arrondi à la classe de 5 cm<input type="number" id="dAutre" inputmode="decimal" min="1" step="1"></label>
-  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-m="">Annuler</button><button class="btn pri" data-m="ok">Enregistrer</button></div></div>`;
-  const ok = () => { const v = Number($('#dAutre').value); if (!(v > 0)) return toast('Diamètre invalide.'); m.remove(); ajouterTige(INV.arrondiClasse(v)); };
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(S.invSaisie.b.e)} : diamètre</h3><label class="f">Diamètre mesuré (cm), arrondi à la classe de 5 cm<input type="number" id="dAutre" inputmode="decimal" min="1" step="1"></label>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-m="">Annuler</button><button class="btn pri" data-m="ok">OK</button></div></div>`;
+  const ok = () => { const v = Number($('#dAutre').value); if (!(v > 0)) return toast('Diamètre invalide.'); m.remove(); choisirDiam(INV.arrondiClasse(v)); };
   m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; if (b?.dataset.m === 'ok') return ok(); m.remove(); });
   m.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
   $('#layer').appendChild(m); $('#dAutre').focus();
 }
-
-/* ---------- Détail d'une tige ---------- */
+/* Modifier une tige existante : même écran récap */
 function ouvrirTige(id) {
-  const inv = S.inv, idx = inv.tiges.findIndex(t => t.id === id); if (idx < 0) return;
-  const t = inv.tiges[idx]; let g = t.g;
-  const essOpts = [...new Set([...inv.essences, t.e, ...INV.ESSENCES.map(e => e.c), ...inv.essPerso.map(e => e.c)])];
-  const dests = [...new Set([...inv.tiges.map(x => x.p).filter(Boolean), ...INV.DESTINATIONS])];
-  const ugl = [...new Set([inv.parcelle, ...INV.ugs(inv)].filter(Boolean))];
-  const seg = (grp, opts, cur, cls = '') => `<div class="mode ${cls}" data-grp="${grp}">${opts.map(([k, l]) => `<button type="button" class="${(cur || '') === k ? 'on' : ''}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
-  const m = document.createElement('div'); m.className = 'modal';
-  const gpsTxt = () => g ? `${g[0]}, ${g[1]}${g[2] !== undefined ? ' (±' + g[2] + ' m)' : ''}` : 'aucune position';
-  m.innerHTML = `<div class="card tige" role="dialog" aria-modal="true"><h3 style="margin-top:0">Tige n° ${idx + 1}</h3>
-  <div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-    <label class="f">Essence<select data-t="e">${essOpts.map(c => `<option value="${esc(c)}" ${c === t.e ? 'selected' : ''}>${esc(c)} · ${esc(INV.nomEss(c, inv.essPerso))}</option>`).join('')}</select></label>
-    <label class="f">Diamètre (cm)<input type="number" data-t="d" inputmode="numeric" step="5" min="5" value="${t.d}"></label>
-    <label class="f">Nombre de tiges<input type="number" data-t="n" inputmode="numeric" step="1" min="1" value="${INV.nbTiges(t)}"></label>
-    <label class="f">Parcelle / UG<input type="text" data-t="u" list="ugList" value="${esc(t.u || '')}" placeholder="${esc(inv.parcelle || '')}"></label>
-  </div>
-  <div class="lab">Statut</div>${seg('s', INV.STATUTS, t.s, 'statuts')}
-  <div class="lab">Qualité</div>${seg('q', [['', '–'], ...INV.QUALITES.map(q => [q, q])], t.q, 'c5')}
-  <div class="lab">État</div>${seg('et', [['', '–'], ...INV.ETATS.map(q => [q, q])], t.et, 'c5')}
-  <label class="f" style="margin-top:10px">Destination<input type="text" data-t="p" list="destList" value="${esc(t.p || '')}" placeholder="ex. Grume, Bois de chauffage"></label>
-  <label class="f" style="margin-top:8px">Note<input type="text" data-t="no" value="${esc(t.no || '')}"></label>
-  <p class="small muted" style="margin:10px 0 4px">GPS : <span id="tGps">${esc(gpsTxt())}</span></p>
-  <div class="row"><button type="button" class="btn" data-x="gps">Prendre la position actuelle</button>${g ? '<button type="button" class="btn" data-x="gpsX">Effacer</button>' : ''}</div>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><button type="button" class="btn danger" data-x="suppr">Supprimer</button><span class="row"><button type="button" class="btn" data-x="annuler">Annuler</button><button type="button" class="btn pri" data-x="ok">Valider</button></span></div>
-  <datalist id="destList">${dests.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="ugList">${ugl.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`;
-  m.addEventListener('click', async e => {
-    const sb = e.target.closest('[data-grp] button'); if (sb) { sb.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === sb)); return; }
-    const b = e.target.closest('[data-x]'); if (!b) { if (e.target === m) m.remove(); return; }
-    const x = b.dataset.x;
-    if (x === 'annuler') return m.remove();
-    if (x === 'gps') { const c = GPS.courant(); if (!c) { GPS.start(); return toast('Position pas encore disponible, réessaie dans quelques secondes.'); } g = c; m.querySelector('#tGps').textContent = gpsTxt(); return; }
-    if (x === 'gpsX') { g = undefined; m.querySelector('#tGps').textContent = gpsTxt(); b.remove(); return; }
-    if (x === 'suppr') { if (!await confirmer('Supprimer la tige n° ' + (idx + 1) + ' ?', libTige(t) + ' sera retirée de l\'inventaire.', 'Supprimer')) return; m.remove(); supprimerTige(t.id); return; }
-    if (x === 'ok') {
-      const v = k => m.querySelector(`[data-t="${k}"]`).value.trim(), sv = k => m.querySelector(`[data-grp="${k}"] button.on`)?.dataset.v || '';
-      const d = Number(v('d')), n = Math.max(1, Math.round(Number(v('n')) || 1));
-      if (!(d > 0)) return toast('Diamètre invalide.');
-      const nt = INV.nouvelleTige({ e: v('e'), d: INV.arrondiClasse(d), n, s: sv('s'), q: sv('q'), et: sv('et'), p: v('p'), u: v('u'), g, no: v('no'), a: t.a });
-      nt.id = t.id; const k = inv.tiges.findIndex(y => y.id === t.id); if (k >= 0) inv.tiges[k] = nt;
-      S.invUG = nt.u || ''; m.remove(); sauver('inventaires', inv); panelInv();
-    }
-  });
-  $('#layer').appendChild(m);
+  const t = S.inv.tiges.find(x => x.id === id); if (!t) return;
+  S.invSaisie = { etape: 'recap', editId: id, depuis: S.invOnglet === 'saisie' ? 'saisie' : S.invOnglet, retourRecap: false,
+    b: { e: t.e, d: t.d, n: INV.nbTiges(t), s: t.s || '', q: t.q || '', et: t.et || '', p: t.p || '', u: t.u || '', no: t.no || '', g: t.g, a: t.a } };
+  S.invOnglet = 'saisie'; panelInv(); window.scrollTo(0, 0);
 }
 function supprimerTige(id) {
   const inv = S.inv; const k = inv.tiges.findIndex(t => t.id === id); if (k < 0) return;
   const [t] = inv.tiges.splice(k, 1); inv.tigesSupprimees.push(id);
   if (S.invDerniere === id) S.invDerniere = null;
-  sauver('inventaires', inv); panelInv(); toast('Tige ' + libTige(t) + ' supprimée');
+  sauver('inventaires', inv); toast('Tige ' + libTige(t) + ' supprimée');
 }
 
 /* ---------- Liste des tiges ---------- */
 function panelTiges(el) {
   const inv = S.inv, n = inv.tiges.length, max = S.invTout ? n : 300;
-  if (!n) { el.innerHTML = `<div class="empty">Aucune tige pour l'instant. Commencez dans l'onglet <b>Saisie</b>.</div>`; return; }
-  let html = `<p class="small muted" style="margin-top:0">${fmt(nbInv(inv), 0)} tiges sur ${n} ligne${n > 1 ? 's' : ''}, la plus récente en haut. Touchez une tige pour la modifier.</p><div class="list">`;
+  if (!n) { el.innerHTML = `<div class="empty">Aucune tige pour l'instant. Commence dans <b>Saisie</b>.</div>`; return; }
+  let html = `<p class="small muted" style="margin-top:0">${fmt(nbInv(inv), 0)} tiges sur ${n} ligne${n > 1 ? 's' : ''}, la plus récente en haut. Touche une tige pour la modifier ou la supprimer.</p><div class="list">`;
   for (let i = n - 1; i >= Math.max(0, n - max); i--) {
     const t = inv.tiges[i];
     html += `<button class="item tg" data-act="i:tige" data-id="${esc(t.id)}"><span class="no">n° ${i + 1}</span><span class="t"><b>${esc(libTige(t))}</b> <span class="muted small">${esc(INV.nomEss(t.e, inv.essPerso))}</span><br>${t.s ? `<span class="pill">${esc(INV.STATUT_NOM[t.s])}</span>` : ''}${t.q ? `<span class="pill">Qualité ${esc(t.q)}</span>` : ''}${t.et ? `<span class="pill">${esc(t.et)}</span>` : ''}${t.p ? `<span class="pill">${esc(t.p)}</span>` : ''}${t.u ? `<span class="pill">UG ${esc(t.u)}</span>` : ''}${t.no ? `<span class="pill">${esc(t.no)}</span>` : ''}</span><span class="muted small">${t.g ? 'GPS' : ''}</span></button>`;
@@ -1328,7 +1372,7 @@ function panelTiges(el) {
   el.innerHTML = html;
 }
 
-/* ---------- Synthèse ---------- */
+/* ---------- Synthèses : accueil (surface, calcul, répartition, liste des tableaux) puis un tableau ---------- */
 function panelSynthInv(el) {
   const inv = S.inv, SY = S.invSynth, surf = INV.surfaceCalcul(inv);
   if (!surf) SY.parHa = false;
@@ -1336,52 +1380,60 @@ function panelSynthInv(el) {
   const o = { filtre: SY.filtre, ug: SY.ug };
   const tot = INV.tableau(inv, 'ess', o).total;
   const ha = v => SY.parHa ? v / surf : v;
-  const UN = { n: ['Nombre', 'tiges', 0], g: ['G', 'm²', 2], v: ['V', 'm³', SY.parHa ? 1 : 2] };
-  const matriceAxe = SY.axe === 'essClasse' || SY.axe === 'essCat';
-  let html = `<div class="fields" style="grid-template-columns:repeat(${ugs.length > 1 ? 3 : 2},minmax(0,1fr))">
-    <label class="f">Tiges prises en compte<select data-ichg="filtre">${INV.FILTRES.map(([k, l]) => `<option value="${k}" ${SY.filtre === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-    ${ugs.length > 1 ? `<label class="f">Parcelle / UG<select data-ichg="ug"><option value="">Toutes</option>${ugs.map(u => `<option ${SY.ug === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
-    <label class="f">Tableau<select data-ichg="axe">${INV.AXES.map(([k, l]) => `<option value="${k}" ${SY.axe === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-  <label class="check"><input type="checkbox" data-ichg="parHa" ${SY.parHa ? 'checked' : ''} ${surf ? '' : 'disabled'}> ${surf ? `Ramener à l'hectare (${fmt(surf, 2)} ha parcourus)` : 'Ramener à l\'hectare : indique la surface dans Infos'}</label>
-  <div class="tot" style="margin-top:4px">
+  const filtreNom = (INV.FILTRES.find(f => f[0] === SY.filtre) || INV.FILTRES[0])[1] + (SY.ug ? ' · UG ' + SY.ug : '');
+  const resume = `<div class="tot" style="margin-top:0">
     <div class="stat"><span>Tiges${SY.parHa ? ' /ha' : ''}</span><b>${fmt(ha(tot.n), SY.parHa ? 1 : 0)}</b></div>
     <div class="stat"><span>G${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.g), 2)} <small>m²</small></b></div>
-    <div class="stat"><span>V${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.v), 1)} <small>m³</small></b></div>
-  </div>
-  <p class="small muted">Ø moyen ${fmt(tot.dMoy, 1)} cm · Dg ${fmt(tot.dg, 1)} cm · volume : ${esc(INV.libelleReglage(inv.calcul))}${Object.keys(inv.calcul.parEss || {}).length ? ', réglages par essence' : ''} (onglet Infos).</p>`;
+    <div class="stat"><span>V${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.v), 1)} <small>m³</small></b></div></div>`;
+  if (!SY.vue) {
+    el.innerHTML = `<div class="card">
+      <div class="prow"><span>Surface parcourue</span><b>${surf ? fmt(surf, 2) + ' ha' : '<span class="muted">à renseigner</span>'}</b></div>
+      <div class="prow"><span>Calcul du volume</span><b>${esc(INV.libelleReglage(inv.calcul).replace(' (V = G × FH)', ''))}</b></div>
+      <label class="f" style="margin-top:8px">Répartition (tiges prises en compte)<select data-ichg="filtre">${INV.FILTRES.map(([k, l]) => `<option value="${k}" ${SY.filtre === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      ${ugs.length > 1 ? `<label class="f" style="margin-top:8px">Parcelle / UG<select data-ichg="ug"><option value="">Toutes</option>${ugs.map(u => `<option ${SY.ug === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
+      <label class="check"><input type="checkbox" data-ichg="parHa" ${SY.parHa ? 'checked' : ''} ${surf ? '' : 'disabled'}> Ramener à l'hectare</label>
+      <button class="btn" data-act="i:onglet" data-v="param" style="width:100%;margin-top:4px">Modifier surface et calcul (Paramètres)</button></div>
+      <div style="margin-top:12px">${resume}</div>
+      <div class="list" style="margin-top:12px">${INV.AXES.map(([k, l]) => `<button class="item big1" data-act="i:svue" data-v="${k}"><span class="t"><b>${esc(l)}</b></span><span class="muted">›</span></button>`).join('')}</div>
+      ${carteFicheInv()}`;
+    return;
+  }
+  const UN = { n: ['Nombre', 'tiges', 0], g: ['G', 'm²', 2], v: ['V', 'm³', SY.parHa ? 1 : 2] };
+  const titre = INV.AXES.find(a => a[0] === SY.vue)[1];
+  let html = `<div class="crumb"><button class="lienret" data-act="i:svue" data-v="">‹ Synthèses</button><span class="sep">›</span><b>${esc(titre)}</b><span class="gps">${esc(filtreNom)}</span></div>${resume}`;
+  const unites = `<div class="mode c3 unites" role="group" aria-label="Unité">${Object.entries(UN).map(([k, [l, un]]) => `<button class="${SY.unite === k ? 'on' : ''}" data-act="i:unite" data-v="${k}">${l}${k === 'n' ? '' : ' (' + un + ')'}</button>`).join('')}</div>`;
+  const haBtn = `<label class="check"><input type="checkbox" data-ichg="parHa" ${SY.parHa ? 'checked' : ''} ${surf ? '' : 'disabled'}> Ramener à l'hectare${surf ? '' : ' (surface à renseigner)'}</label>`;
   if (!tot.n) html += `<div class="empty">Aucune tige pour ce choix.</div>`;
-  else if (matriceAxe) {
+  else if (SY.vue === 'essClasse' || SY.vue === 'essCat') {
     const u = SY.unite, [nomU, unite, dec] = UN[u];
-    const mt = INV.matrice(inv, SY.axe === 'essCat' ? 'cat' : 'classe', o);
+    const mt = INV.matrice(inv, SY.vue === 'essCat' ? 'cat' : 'classe', o);
     const cell = a => { const v = ha(a[u]); return a.n ? `<td>${fmtF(v, u === 'n' && !SY.parHa ? 0 : dec)}</td>` : '<td class="z">·</td>'; };
-    const lab = c => SY.axe === 'essCat' ? (INV.CATEGORIES.find(k => k[0] === c)?.[1] || c) : c;
-    html += `<div class="mode c3" role="group" aria-label="Unité">${Object.entries(UN).map(([k, [l, un]]) => `<button class="${u === k ? 'on' : ''}" data-act="i:unite" data-v="${k}">${l}${k === 'n' ? '' : ' (' + un + ')'}</button>`).join('')}</div>
-    <div class="card scroll"><table><thead><tr><th>${nomU} ${u === 'n' ? '' : unite}${SY.parHa ? ' /ha' : ''}</th>${mt.cols.map(c => `<th>${esc(lab(c))}</th>`).join('')}<th>Total</th></tr></thead>
+    const lab = c => SY.vue === 'essCat' ? (INV.CATEGORIES.find(k => k[0] === c)?.[1] || c) : c;
+    html += unites + haBtn + `<div class="card scroll"><table><thead><tr><th>${nomU} ${u === 'n' ? '' : unite}${SY.parHa ? ' /ha' : ''}</th>${mt.cols.map(c => `<th>${esc(lab(c))}</th>`).join('')}<th>Total</th></tr></thead>
     <tbody>${mt.lignes.map(l => `<tr><td><b>${esc(l.cle)}</b></td>${mt.cols.map(c => cell(l.cells[c])).join('')}${cell(l.tot).replace('<td>', '<td><b>').replace('</td>', '</b></td>')}</tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td>${mt.cols.map(c => cell(mt.totCol[c])).join('')}${cell(mt.total)}</tr></tfoot></table></div>
-    ${SY.axe === 'essCat' ? '<p class="small muted">Perches 10-15, PB 20-25, BM 30-45, GB 50-65, TGB 70 et plus (classes de diamètre en cm).</p>' : ''}`;
+    ${SY.vue === 'essCat' ? '<p class="small muted">Perches 10-15, PB 20-25, BM 30-45, GB 50-65, TGB 70 et plus (classes de diamètre en cm).</p>' : ''}`;
   } else {
-    const t = INV.tableau(inv, SY.axe, o);
+    const t = INV.tableau(inv, SY.vue, o);
     const tri = SY.tri; if (tri) t.lignes.sort((a, b) => { const x = a[tri.k], y = b[tri.k]; const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'fr', { numeric: true }); return tri.desc ? -c : c; });
-    const cols = [['cle', INV.AXES.find(a => a[0] === SY.axe)[1]], ['n', 'Nombre'], ['dMoy', 'Ø moy'], ['dg', 'Dg'], ['g', 'G m²'], ['v', 'V m³']];
+    const cols = [['cle', titre], ['n', 'Nombre'], ['dMoy', 'Ø moy'], ['dg', 'Dg'], ['g', 'G m²'], ['v', 'V m³']];
     const val = (l, k) => k === 'n' ? fmt(ha(l.n), SY.parHa ? 1 : 0) : k === 'dMoy' || k === 'dg' ? fmt(l[k], 1) : k === 'g' ? fmtF(ha(l.g), 2) : fmtF(ha(l.v), SY.parHa ? 1 : 2);
-    const lab = l => SY.axe === 'ess' ? `<b>${esc(l.cle)}</b> <span class="muted small nom">${esc(INV.nomEss(l.cle, inv.essPerso))}</span>` : SY.axe === 'classe' ? esc(l.cle) + ' cm' : esc(l.cle);
-    html += `<div class="card scroll"><table><thead><tr>${cols.map(([k, l]) => `<th><button data-act="i:tri" data-k="${k}" ${tri?.k === k ? `aria-sort="${tri.desc ? 'descending' : 'ascending'}"` : ''}>${esc(l)}${tri?.k === k ? (tri.desc ? ' ↓' : ' ↑') : ''}</button></th>`).join('')}</tr></thead>
+    const lab = l => SY.vue === 'ess' ? `<b>${esc(l.cle)}</b> <span class="muted small nom">${esc(INV.nomEss(l.cle, inv.essPerso))}</span>` : SY.vue === 'classe' ? esc(l.cle) + ' cm' : esc(l.cle);
+    html += haBtn + `<div class="card scroll"><table><thead><tr>${cols.map(([k, l]) => `<th><button data-act="i:tri" data-k="${k}" ${tri?.k === k ? `aria-sort="${tri.desc ? 'descending' : 'ascending'}"` : ''}>${esc(l)}${tri?.k === k ? (tri.desc ? ' ↓' : ' ↑') : ' ⇅'}</button></th>`).join('')}</tr></thead>
     <tbody>${t.lignes.map(l => `<tr><td>${lab(l)}</td>${cols.slice(1).map(([k]) => `<td>${val(l, k)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><td>Total${SY.parHa ? ' /ha' : ''}</td>${cols.slice(1).map(([k]) => `<td>${val(t.total, k)}</td>`).join('')}</tr></tfoot></table></div>
-    <p class="small muted">Touchez un en-tête pour trier. Dg : diamètre de l'arbre de surface terrière moyenne.</p>`;
+    <p class="small muted">Touche un en-tête pour trier. Dg : diamètre de l'arbre de surface terrière moyenne.</p>`;
   }
-  html += carteFicheInv();
   el.innerHTML = html;
 }
 /* Comparaison avec la fiche relascopique liée, et report des tiges à couper dans son martelage */
 function carteFicheInv() {
   const inv = S.inv, f = inv.ficheId && S.fiches.find(x => x.id === inv.ficheId);
-  if (!f) return `<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Fiche relascopique</h3><p class="small muted" style="margin:0">Lie cet inventaire à une fiche (onglet Infos) pour comparer le G/ha avec le relascope et reporter les tiges à couper dans son martelage.</p></div>`;
+  if (!f) return `<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Fiche relascopique</h3><p class="small muted" style="margin:0">Lie cet inventaire à une fiche (Paramètres) pour comparer le G/ha avec le relascope et reporter les tiges à couper dans son martelage.</p></div>`;
   const gi = INV.gParHaFiche(inv, 'vivantes'), gc = INV.gParHaFiche(inv, 'C'), st = CP.statsFiche(f);
   const head = `<h3 style="margin-top:0">Fiche relascopique · ${esc(f.foret || '')} parcelle ${esc(f.parcelle || '?')}</h3>`;
   const btns = `<div class="row" style="margin-top:10px"><button class="btn" data-act="i:ouvrirFiche">Ouvrir la fiche</button>${gc && CP.ESS.some(e => gc.g[e].some(v => v > 0)) ? '<button class="btn paint" data-act="i:reporter">Reporter les tiges « À couper » dans le martelage</button>' : ''}</div>`;
-  if (!gi) return `<div class="card" style="margin-top:14px">${head}<p class="small muted">Indique la surface parcourue (onglet Infos) pour comparer en m²/ha.</p>${btns}</div>`;
+  if (!gi) return `<div class="card" style="margin-top:14px">${head}<p class="small muted">Indique la surface parcourue (Paramètres) pour comparer en m²/ha.</p>${btns}</div>`;
   const totI = e => gi.g[e].reduce((a, b) => a + b, 0);
   const ecart = (a, b) => b ? fmt((a - b) / b * 100, 0) + ' %' : '–';
   const gfI = CP.ESS.reduce((a, e) => a + totI(e), 0);
@@ -1400,14 +1452,15 @@ async function reporterMartelage() {
   sauver('fiches', f); toast('Martelage de la fiche mis à jour.');
 }
 
-/* ---------- Infos et réglages ---------- */
-function panelInfosInv(el) {
+/* ---------- Paramètres : en-tête de la parcelle, calcul, saisie, essences, actions ---------- */
+function panelParamInv(el) {
   const inv = S.inv, c = inv.calcul;
   const fs = S.fiches.slice().sort(CP.comparerFiches);
   const essReg = [...new Set([...inv.essences, ...inv.tiges.map(t => t.e)])];
   const toutes = [...INV.ESSENCES, ...inv.essPerso];
   const ordre = [...inv.essences.map(k => toutes.find(e => e.c === k) || { c: k, nom: k }), ...toutes.filter(e => !inv.essences.includes(e.c))];
   el.innerHTML = `
+  <div class="card"><h3 style="margin-top:0">En-tête de la parcelle</h3>
   <div class="fields">
     <label class="f">Forêt<input type="text" data-ichamp="foret" value="${esc(inv.foret)}" autocomplete="off"></label>
     <label class="f">Parcelle<input type="text" data-ichamp="parcelle" value="${esc(inv.parcelle)}" autocomplete="off"></label>
@@ -1417,9 +1470,9 @@ function panelInfosInv(el) {
     <label class="f" style="grid-column:1/-1">Peuplement<input type="text" data-ichamp="peuplement" value="${esc(inv.peuplement)}" placeholder="ex. futaie irrégulière chêne-hêtre"></label>
   </div>
   <label class="f" style="margin-top:8px">Notes<textarea data-ichamp="notes">${esc(inv.notes)}</textarea></label>
-  <label class="f" style="margin-top:8px">Fiche relascopique liée<select data-ichg="ficheId"><option value="">Aucune</option>${fs.map(f => `<option value="${esc(f.id)}" ${f.id === inv.ficheId ? 'selected' : ''}>${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} (${esc(f.date || 'sans date')})</option>`).join('')}</select></label>
+  <label class="f" style="margin-top:8px">Fiche relascopique liée<select data-ichg="ficheId"><option value="">Aucune</option>${fs.map(f => `<option value="${esc(f.id)}" ${f.id === inv.ficheId ? 'selected' : ''}>${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} (${esc(f.date || 'sans date')})</option>`).join('')}</select></label></div>
 
-  <h3>Calcul du volume</h3>
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Calcul du volume</h3>
   <div class="mode" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="${c.mode === 'fh' ? 'on' : ''}" data-act="i:modeCalc" data-v="fh">Coefficient FH</button><button class="${c.mode === 'tarif' ? 'on' : ''}" data-act="i:modeCalc" data-v="tarif">Tarif Schaeffer</button></div>
   ${c.mode === 'fh' ? `<label class="f">Coefficient FH (m) : V = G × FH<input type="number" step="0.1" inputmode="decimal" data-ichamp="calcul.fh" value="${c.fh ?? ''}"></label>`
     : `<div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Tarif<select data-ichg="tarif">${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${c.tarif === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="f">Numéro de tarif<input type="number" step="1" inputmode="numeric" data-ichamp="calcul.num" value="${c.num ?? ''}"></label></div>`}
@@ -1428,18 +1481,18 @@ function panelInfosInv(el) {
     ${essReg.map(e => { const pe = c.parEss[e] || {}; return `<div class="pe"><span><b>${esc(e)}</b> <span class="muted small">${esc(INV.nomEss(e, inv.essPerso))}</span></span>${c.mode === 'fh'
       ? `<input type="number" step="0.1" inputmode="decimal" data-ipe="${esc(e)}" data-k="fh" value="${pe.fh ?? ''}" placeholder="FH ${c.fh ?? ''}" aria-label="FH ${esc(e)}"><span></span>`
       : `<select data-ipe="${esc(e)}" data-k="tarif" aria-label="Tarif ${esc(e)}"><option value="">Général</option>${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${pe.tarif === k ? 'selected' : ''}>${l.replace('Schaeffer ', 'Sch. ')}</option>`).join('')}</select><input type="number" step="1" inputmode="numeric" data-ipe="${esc(e)}" data-k="num" value="${pe.num ?? ''}" placeholder="n° ${c.num ?? ''}" aria-label="Numéro ${esc(e)}">`}</div>`; }).join('')}
-  </details>
+  </details></div>
 
-  <h3>Saisie</h3>
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Saisie</h3>
   <div class="fields">
     <label class="f">Plus petit diamètre<input type="number" step="5" min="5" inputmode="numeric" data-ichamp="dMin" value="${inv.dMin}"></label>
     <label class="f">Plus gros diamètre<input type="number" step="5" min="10" inputmode="numeric" data-ichamp="dMax" value="${inv.dMax}"></label>
     <label class="f" style="grid-column:span 2">Statut par défaut<select data-ichg="statutDefaut">${INV.STATUTS.map(([k, l]) => `<option value="${k}" ${inv.statutDefaut === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
   <label class="check"><input type="checkbox" data-ichg="gps" ${inv.gps ? 'checked' : ''}> Enregistrer la position GPS de chaque tige</label>
-  <label class="check"><input type="checkbox" data-ichg="recap" ${inv.recap ? 'checked' : ''}> Ouvrir le détail après chaque tige (qualité, destination…)</label>
+  </div>
 
-  <h3>Essences de la grille</h3>
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Essences de la grille</h3>
   <p class="small muted" style="margin-top:0">Touchez pour ajouter ou retirer. La grille suit l'ordre d'ajout.</p>
   <div class="esschips">${ordre.map(e => `<button class="${inv.essences.includes(e.c) ? 'on' : ''}" data-act="i:essToggle" data-v="${esc(e.c)}" title="${esc(e.nom)}">${esc(e.c)}</button>`).join('')}</div>
   <div class="fields" style="margin-top:10px">
@@ -1447,23 +1500,28 @@ function panelInfosInv(el) {
     <label class="f">Nom<input type="text" id="epNom" placeholder="ex. Cormier"></label>
     <label class="f">Groupe (fiche)<select id="epGrp">${CP.ESS.map(e => `<option value="${e}" ${e === 'AF' ? 'selected' : ''}>${CP.ESS_NOM[e]}</option>`).join('')}</select></label>
     <label class="f">&nbsp;<button class="btn" data-act="i:essPerso">Ajouter</button></label>
-  </div>`;
+  </div></div>
+
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Exports et partage</h3><div class="list">
+    <button class="btn paint" data-act="i:action" data-v="xlsx">Exporter en Excel</button><button class="btn" data-act="i:action" data-v="csv">Exporter les tiges en CSV</button>
+    <button class="btn" data-act="i:action" data-v="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-act="i:action" data-v="supprimer">Supprimer l'inventaire</button></div></div>`;
 }
 function menuInventaire() {
   const inv = S.inv;
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Inventaire ${esc(titreInv(inv).toLowerCase())}</h3><div class="list">
   <button class="btn paint" data-m="xlsx">Exporter en Excel</button><button class="btn" data-m="csv">Exporter les tiges en CSV</button><button class="btn pri" data-m="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-m="supprimer">Supprimer l'inventaire</button><button class="btn" data-m="">Fermer</button></div></div>`;
-  m.addEventListener('click', async e => {
-    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
-    if (a === 'xlsx') exportInvExcel();
-    if (a === 'csv') telecharger(INV.nomFichierInventaire(inv, 'csv'), INV.csv([INV.enTetesTiges, ...INV.lignesTiges(inv)]), 'text/csv;charset=utf-8');
-    if (a === 'envoyer') envoyerInventaire(inv);
-    if (a === 'supprimer' && await confirmer('Supprimer cet inventaire ?', `${titreInv(inv)} et ses ${inv.tiges.length} tiges seront effacés.`, 'Supprimer')) {
-      await supprimer('inventaires', inv.id); S.inventaires = S.inventaires.filter(x => x.id !== inv.id); S.inv = null; stopInv(); go('inventaires');
-    }
-  });
+  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (b?.dataset.m) actionInv(b.dataset.m); });
   $('#layer').appendChild(m);
+}
+async function actionInv(a) {
+  const inv = S.inv;
+  if (a === 'xlsx') exportInvExcel();
+  if (a === 'csv') telecharger(INV.nomFichierInventaire(inv, 'csv'), INV.csv([INV.enTetesTiges, ...INV.lignesTiges(inv)]), 'text/csv;charset=utf-8');
+  if (a === 'envoyer') envoyerInventaire(inv);
+  if (a === 'supprimer' && await confirmer('Supprimer cet inventaire ?', `${titreInv(inv)} et ses ${inv.tiges.length} tiges seront effacés.`, 'Supprimer')) {
+    await supprimer('inventaires', inv.id); S.inventaires = S.inventaires.filter(x => x.id !== inv.id); S.inv = null; stopInv(); go('inventaires');
+  }
 }
 async function exportInvExcel() {
   try { const bytes = await INV.ecrireXlsx(JSZip, INV.feuillesExcel(S.inv, S.invSynth.filtre)); await telecharger(INV.nomFichierInventaire(S.inv, 'xlsx'), new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); }
@@ -1496,15 +1554,29 @@ async function invClic(a, b) {
   if (a === 'nouveau') return nouvelInventaireDialogue();
   if (a === 'ouvrir') return ouvrirInventaire(b.dataset.id);
   if (!inv) return;
-  if (a === 'onglet') { S.invOnglet = b.dataset.v; S.invEss = null; document.querySelectorAll('.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.invOnglet)); panelInv(); window.scrollTo(0, 0); }
+  const Z = S.invSaisie;
+  if (a === 'onglet') allerOnglet(b.dataset.v);
   else if (a === 'menu') menuInventaire();
-  else if (a === 'statut') { S.invStatut = b.dataset.v; document.querySelectorAll('.mode.statuts button').forEach(x => x.classList.toggle('on', x === b)); }
-  else if (a === 'ess') { S.invEss = b.dataset.v; panelInv(); }
-  else if (a === 'essRetour') { S.invEss = null; panelInv(); }
+  else if (a === 'action') actionInv(b.dataset.v);
+  else if (a === 'ess') choisirEss(b.dataset.v);
   else if (a === 'essAutre') choisirAutreEssence();
-  else if (a === 'diam') ajouterTige(+b.dataset.v);
+  else if (a === 'diam') choisirDiam(+b.dataset.v);
   else if (a === 'diamAutre') saisirDiametre();
-  else if (a === 'annuler') { if (S.invDerniere) supprimerTige(S.invDerniere); }
+  else if (a === 'changerEss') { Z.etape = 'ess'; Z.retourRecap = true; panelInv(); window.scrollTo(0, 0); }
+  else if (a === 'changerDiam') { Z.etape = 'diam'; Z.retourRecap = true; panelInv(); window.scrollTo(0, 0); }
+  else if (a === 'bset') { const k = b.dataset.k, v = b.dataset.v; Z.b[k] = (k === 'q' || k === 'et' || k === 'p') && Z.b[k] === v ? '' : v; // re-toucher retire le choix
+    if (k === 'p') { const i = $('[data-bin="p"]'); if (i) i.value = Z.b.p; document.querySelectorAll('[data-k="p"][data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === Z.b.p)); }
+    else b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === Z.b[k])); }
+  else if (a === 'bclear') { const k = b.dataset.k; Z.b[k] = k === 'g' ? undefined : ''; panelInv(); }
+  else if (a === 'nb') { Z.b.n = Math.max(1, (Z.b.n || 1) + Number(b.dataset.v)); $('#bN').textContent = Z.b.n; }
+  else if (a === 'bgps') { const c = GPS.courant(); if (!c) { GPS.start(); return toast('Position pas encore disponible, réessaie dans quelques secondes.'); } Z.b.g = c; panelInv(); }
+  else if (a === 'bok') { if (validerBrouillon()) { if (Z.editId) allerOnglet(Z.depuis); else { S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false }; panelInv(); window.scrollTo(0, 0); } } }
+  else if (a === 'bfin') { if (validerBrouillon()) allerOnglet('synthese'); }
+  else if (a === 'bsuppr') {
+    if (Z.editId) { const t = inv.tiges.find(x => x.id === Z.editId); if (!t || !await confirmer('Supprimer cette tige ?', libTige(t) + ' sera retirée de l\'inventaire.', 'Supprimer')) return; supprimerTige(Z.editId); allerOnglet(Z.depuis); }
+    else { S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false }; panelInv(); toast('Tige abandonnée'); }
+  }
+  else if (a === 'svue') { SY.vue = b.dataset.v || null; SY.tri = null; panelInv(); window.scrollTo(0, 0); }
   else if (a === 'tige') ouvrirTige(b.dataset.id);
   else if (a === 'tout') { S.invTout = true; panelInv(); }
   else if (a === 'unite') { SY.unite = b.dataset.v; panelInv(); }
@@ -1523,6 +1595,7 @@ async function invClic(a, b) {
 }
 function invInput(t) {
   const inv = S.inv; if (!inv) return;
+  if (t.dataset.bin && S.invSaisie.b) { const k = t.dataset.bin; S.invSaisie.b[k] = t.value.trim(); if (k === 'p') document.querySelectorAll('[data-k="p"][data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === S.invSaisie.b.p)); return; }
   if (t.dataset.ichamp) {
     const k = t.dataset.ichamp, nums = ['surface', 'surfaceParcourue', 'dMin', 'dMax', 'calcul.fh', 'calcul.num'];
     let v = nums.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
@@ -1545,9 +1618,8 @@ function invChange(t) {
   if (k === 'parHa') { S.invSynth.parHa = t.checked; panelInv(); return; }
   if (k === 'ficheId') inv.ficheId = t.value || null;
   if (k === 'tarif') inv.calcul.tarif = t.value;
-  if (k === 'statutDefaut') { inv.statutDefaut = t.value; S.invStatut = t.value; }
+  if (k === 'statutDefaut') inv.statutDefaut = t.value;
   if (k === 'gps') { inv.gps = t.checked; if (t.checked) GPS.start(); else GPS.stop(); }
-  if (k === 'recap') inv.recap = t.checked;
   sauver('inventaires', inv);
 }
 
@@ -1734,7 +1806,7 @@ function go(v) { stopInv(); S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAcc
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a.startsWith('i:')) return invClic(a.slice(2), b);
-  if (a === 'retour') { if (S.vue === 'inventaire') { S.inv = null; go('inventaires'); } else if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
+  if (a === 'retour') { if (S.vue === 'inventaire') { if (!retourInv()) { S.inv = null; go('inventaires'); } } else if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
   else if (a === 'go') go(b.dataset.v);
   else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); f.placettes[0].auteur = S.profil; const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
   else if (a === 'ouvrirFiche') { S.fiche = S.fiches.find(f => f.id === b.dataset.id); S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); }
@@ -1787,7 +1859,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if ((t.dataset.ichamp || t.dataset.ipe) && S.vue === 'inventaire') return invInput(t);
+  if ((t.dataset.ichamp || t.dataset.ipe || t.dataset.bin) && S.vue === 'inventaire') return invInput(t);
   if (t.dataset.champ && S.fiche) {
     const k = t.dataset.champ; S.fiche[k] = k === 'surface' ? (t.value === '' ? null : Number(t.value)) : t.value; sauver('fiches', S.fiche);
     if (k === 'parcelle' || k === 'foret') barre('Parcelle ' + (S.fiche.parcelle || '?'), S.fiche.foret, true, `<button data-act="menuFiche" aria-label="Actions">&#8942;</button>`);
