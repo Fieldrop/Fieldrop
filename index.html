@@ -141,6 +141,42 @@ tfoot td{font-weight:800}
 kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font:600 12.5px/1.4 ui-monospace,monospace;text-align:center;background:var(--soft)}
 .aide td{white-space:normal;text-align:left;vertical-align:top;padding:6px 4px}
 @media(max-width:600px){.nom{display:none}th,td{padding:7px 4px}}
+/* Inventaire en plein */
+.crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:15px}
+.crumb b{color:var(--forest)}.crumb .sep{color:var(--mute)}
+.crumb .gps{margin-left:auto;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.crumb .gps.ok{color:var(--ok)}
+.mode.statuts{grid-template-columns:repeat(5,minmax(0,1fr))}
+.mode.statuts button{font-size:13px;padding:0 2px;line-height:1.1}
+.mode.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.mode.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.mode.c5 button{font-size:13px;padding:0 2px;line-height:1.1;overflow-wrap:anywhere}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.keys{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:960px){.keys{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.keys.diam{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:600px){.keys.diam{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.key{position:relative;min-height:78px;border-radius:14px;border:1px solid var(--line);border-bottom:4px solid var(--forest);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation;user-select:none;padding:4px}
+.key b{font-size:27px;line-height:1;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.key small{font-size:11.5px;color:var(--mute);line-height:1.1;text-align:center}
+.key i{position:absolute;top:5px;right:6px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--paintink)}
+.key:active{background:var(--soft);transform:translateY(1px)}
+.key.alt{border-bottom-color:var(--line);font-weight:700;font-size:16px;color:var(--mute)}
+.keys.diam .key{min-height:70px}.keys.diam .key b{font-size:30px}
+.lastbar{position:fixed;left:0;right:0;bottom:0;z-index:16;background:var(--card);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+.lastbar .t{flex:1;font-size:15px;line-height:1.25}.lastbar .t b{font-size:18px}
+.lastbar .ok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--paint);color:#1a0d05;font-weight:800;margin-right:6px;font-size:14px}
+.tg{min-height:52px;padding:8px 12px}.tg .no{font-size:13px;color:var(--mute);width:42px;font-variant-numeric:tabular-nums}
+.tg .t b{display:inline;font-size:17px}
+th button{background:none;border:0;padding:0;font:inherit;color:inherit;font-weight:700}
+th button[aria-sort]{color:var(--paintink)}
+td.z{color:var(--mute)}
+.modal .card.tige{max-width:520px;max-height:92vh;overflow:auto}
+.modal .lab{font-size:13.5px;color:var(--mute);margin:10px 0 4px}
+.modal .mode{margin-bottom:4px}
+.esschips{display:flex;flex-wrap:wrap;gap:6px}
+.esschips button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.esschips button.on{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
+.pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -148,13 +184,14 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.3.0"></script>
-<script src="modele.js?v=1.3.0"></script>
-<script src="core.js?v=1.3.0"></script>
-<script src="config.js?v=1.3.0"></script>
+<script src="lib/jszip.js?v=1.5.0"></script>
+<script src="modele.js?v=1.5.0"></script>
+<script src="core.js?v=1.5.0"></script>
+<script src="inventaire.js?v=1.5.0"></script>
+<script src="config.js?v=1.5.0"></script>
 <script>
 {
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -168,11 +205,11 @@ const { ESS, ESS_NOM, CL } = CP;
 
 /* ---------- Stockage local (IndexedDB, repli en mémoire) ---------- */
 const DB = (() => {
-  let db = null; const mem = { fiches: new Map(), cloisos: new Map(), fichiers: new Map(), meta: new Map() };
+  let db = null; const mem = { fiches: new Map(), cloisos: new Map(), inventaires: new Map(), fichiers: new Map(), meta: new Map() };
   const open = () => new Promise(res => {
     try {
-      const r = indexedDB.open('centre-pro', 2); // nom technique gardé (ancien nom de l'appli) : ne pas changer, sinon les données locales sont perdues
-      r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
+      const r = indexedDB.open('centre-pro', 3); // nom technique gardé (ancien nom de l'appli) : ne pas changer, sinon les données locales sont perdues
+      r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'inventaires', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
       r.onsuccess = () => { db = r.result; res(true); };
       r.onerror = () => res(false);
     } catch (e) { res(false); }
@@ -192,12 +229,18 @@ const DB = (() => {
 })();
 
 /* ---------- État ---------- */
-const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '' };
-const saveTimers = {};
+const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '',
+  inventaires: [], inv: null, invOnglet: 'saisie', invEss: null, invStatut: '', invUG: '', invDerniere: null, invTout: false,
+  invSynth: { axe: 'ess', filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null } };
+const saveTimers = {}, enAttente = {};
 function sauver(store, obj) {
   obj.modifie = Date.now();
-  clearTimeout(saveTimers[obj.id]);
-  saveTimers[obj.id] = setTimeout(() => DB.put(store, nettoyer(obj)).then(() => Sync.plusTard()).catch(e => toast('Erreur d\'enregistrement : ' + e.message)), 300);
+  clearTimeout(saveTimers[obj.id]); enAttente[obj.id] = [store, obj];
+  saveTimers[obj.id] = setTimeout(() => { delete enAttente[obj.id]; DB.put(store, nettoyer(obj)).then(() => Sync.plusTard()).catch(e => toast('Erreur d\'enregistrement : ' + e.message)); }, 300);
+}
+/* Écrit tout de suite les enregistrements en attente (avant un rechargement) */
+async function viderSauvegardes() {
+  for (const [id, [store, obj]] of Object.entries(enAttente)) { clearTimeout(saveTimers[id]); delete enAttente[id]; await DB.put(store, nettoyer(obj)).catch(() => {}); }
 }
 const nettoyer = obj => JSON.parse(JSON.stringify(obj, (k, v) => k === 'analyse' ? undefined : v));
 async function supprimer(store, id) { // pierre tombale : la suppression part aussi sur les autres appareils
@@ -245,11 +288,20 @@ function choisirFichier(accept) {
 const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const blobToB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
 
+/* Nouvelle version installée : on recharge tout seul si rien n'est en cours de saisie, sinon bandeau « Recharger » */
+const plusRecente = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function nouvelleVersion(v) {
+  const occupe = document.querySelector('.modal') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  // une seule tentative automatique par version (hors ligne, la page en cache peut rester l'ancienne : pas de boucle)
+  let deja = false; try { deja = sessionStorage.getItem('fieldrop-maj') === v; sessionStorage.setItem('fieldrop-maj', v); } catch (e) {}
+  if (occupe || deja) return bandeauMaj();
+  await viderSauvegardes(); location.reload();
+}
 function bandeauMaj() {
   if ($('#maj')) return;
   const d = document.createElement('div'); d.id = 'maj'; d.className = 'toast'; d.style.bottom = 'calc(160px + env(safe-area-inset-bottom))';
   d.innerHTML = 'Nouvelle version prête. <button class="btn paint" style="margin-left:8px;min-height:36px">Recharger</button>';
-  d.querySelector('button').onclick = () => setTimeout(() => location.reload(), 400); // laisse finir les enregistrements en cours
+  d.querySelector('button').onclick = async () => { await viderSauvegardes(); location.reload(); };
   $('#layer').appendChild(d);
 }
 /* ---------- Barre du haut ---------- */
@@ -269,6 +321,7 @@ function vueAccueil() {
   <div class="tiles">
     <button class="tile" data-act="go" data-v="fiches"><b>Fiches relascopiques</b><span class="muted small">Tour relascopique, moyennes, martelage, export Excel</span><div class="n">${S.fiches.length}</div>${icoFiche}</button>
     <button class="tile" data-act="go" data-v="cloisos"><b>Cloisos</b><span class="muted small">Couche Relevé → cloisos redressés sur le plan</span><div class="n">${S.cloisos.length}</div>${icoCloiso}</button>
+    <button class="tile" data-act="go" data-v="inventaires"><b>Inventaire en plein</b><span class="muted small">Tige par tige : essence, diamètre, volume, synthèses, export Excel</span><div class="n">${S.inventaires.length}</div>${icoInv}</button>
   </div>
   <h3>Ton nom</h3>
   <div class="card"><p class="small muted" style="margin-top:0">Affiché sur les placettes que tu fais, pour savoir qui a fait quoi quand vous fusionnez vos fiches.</p>
@@ -417,7 +470,7 @@ function panelSynthese(el) {
 function panelMartelage(el) {
   const f = S.fiche, st = CP.statsFiche(f);
   el.innerHTML = `
-  <p class="small muted" style="margin-top:0">Prélèvements en m²/ha, à remplir avec la synthèse Désignation / ProdBois.</p>
+  <p class="small muted" style="margin-top:0">Prélèvements en m²/ha, à remplir avec ta synthèse de martelage, ou à reporter depuis un inventaire en plein lié à cette fiche.</p>
   <div class="mart"><span></span>${CL.map(c => `<span class="h" style="text-align:center;font-size:13px;font-weight:700;color:var(--mute)">${c}</span>`).join('')}
   ${ESS.map(e => `<span class="e" style="font-weight:800">${e}</span>${f.prelev[e].map((v, i) => `<input type="number" inputmode="decimal" step="0.1" min="0" data-pe="${e}" data-pi="${i}" value="${v ?? ''}" aria-label="Prélèvement ${e} ${CL[i]}">`).join('')}`).join('')}
   <span class="e" style="font-weight:800">Taillis</span><input type="number" inputmode="decimal" step="0.1" min="0" data-pe="taillis" value="${f.prelevTaillis ?? ''}" aria-label="Prélèvement taillis"><span></span><span></span></div>
@@ -451,11 +504,12 @@ async function exportExcel() {
 function menuFiche() {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Fiche parcelle ${esc(S.fiche.parcelle || '?')}</h3><div class="list">
-  <button class="btn" data-m="exportExcel">Exporter en Excel</button><button class="btn pri" data-m="envoyer">Envoyer à un collègue</button><button class="btn" data-m="dupliquer">Dupliquer (nouvelle parcelle, même forêt)</button><button class="btn danger" data-m="supprimer">Supprimer la fiche</button><button class="btn" data-m="">Fermer</button></div></div>`;
+  <button class="btn" data-m="exportExcel">Exporter en Excel</button><button class="btn pri" data-m="envoyer">Envoyer à un collègue</button><button class="btn" data-m="inventaire">Inventaire en plein de cette parcelle</button><button class="btn" data-m="dupliquer">Dupliquer (nouvelle parcelle, même forêt)</button><button class="btn danger" data-m="supprimer">Supprimer la fiche</button><button class="btn" data-m="">Fermer</button></div></div>`;
   m.addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
     if (a === 'exportExcel') exportExcel();
     if (a === 'envoyer') envoyerFiche(S.fiche);
+    if (a === 'inventaire') { const inv = S.inventaires.find(i => i.ficheId === S.fiche.id); if (inv) ouvrirInventaire(inv.id); else creerInventaire(S.fiche); }
     if (a === 'dupliquer') { const n = CP.nouvelleFiche(); n.placettes[0].auteur = S.profil; n.foret = S.fiche.foret; S.fiches.push(n); await DB.put('fiches', n); S.fiche = n; S.onglet = 'placettes'; S.pIdx = 0; vueFiche(); toast('Nouvelle fiche créée dans ' + n.foret); }
     if (a === 'supprimer' && await confirmer('Supprimer cette fiche ?', 'La fiche de la parcelle ' + (S.fiche.parcelle || '?') + ' sera effacée de cet appareil.', 'Supprimer')) {
       await supprimer('fiches', S.fiche.id); S.fiches = S.fiches.filter(x => x.id !== S.fiche.id); S.fiche = null; go('fiches');
@@ -480,6 +534,7 @@ async function envoyerFiche(f) {
 async function recevoirFiches() {
   const file = await choisirFichier('.json,application/json'); if (!file) return;
   let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible.'); }
+  if (d.app === 'centre-pro' && Array.isArray(d.inventaires) && !Array.isArray(d.fiches)) return recevoirInventaires(d);
   if (d.app !== 'centre-pro' || !Array.isArray(d.fiches)) return toast(d.app === 'centre-pro' ? 'C\'est une sauvegarde complète : importe-la depuis l\'accueil.' : 'Ce fichier ne vient pas de Fieldrop (ni de Centre Pro).');
   let bilan = [];
   for (const recu of d.fiches) {
@@ -1084,11 +1139,423 @@ function menuProjet() {
   $('#layer').appendChild(m);
 }
 
+/* ================= INVENTAIRE EN PLEIN ================= */
+const icoInv = `<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="var(--soft)" stroke-width="7"><circle cx="82" cy="82" r="40"/><circle cx="82" cy="82" r="24"/></g><circle cx="82" cy="82" r="9" fill="var(--forest)"/><g fill="var(--paint)"><circle cx="40" cy="96" r="6"/><circle cx="58" cy="60" r="6"/><circle cx="104" cy="44" r="6"/></g></svg>`;
+const titreInv = inv => inv.parcelle ? 'Parcelle ' + inv.parcelle : 'Inventaire';
+const nbInv = inv => inv.tiges.reduce((a, t) => a + INV.nbTiges(t), 0);
+const libTige = t => `${t.e} ${t.d}${INV.nbTiges(t) > 1 ? ' ×' + INV.nbTiges(t) : ''}`;
+const stopInv = () => { GPS.stop(); $('#lastbar')?.remove(); };
+
+/* GPS : suivi de position pendant la saisie, la tige prend la dernière position connue (moins de 2 min) */
+const GPS = {
+  id: null, pos: null, err: '',
+  start() { if (this.id !== null || !navigator.geolocation) { if (!navigator.geolocation) this.err = 'GPS indisponible'; return; }
+    this.err = ''; this.id = navigator.geolocation.watchPosition(p => { this.pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; this.err = ''; majGps(); },
+      e => { this.err = e.code === 1 ? 'GPS refusé' : 'GPS en attente'; majGps(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 60000 }); },
+  stop() { if (this.id !== null) navigator.geolocation.clearWatch(this.id); this.id = null; },
+  courant() { const p = this.pos; return p && Date.now() - p.t < 120000 ? [+p.lat.toFixed(6), +p.lon.toFixed(6), Math.round(p.acc)] : undefined; }
+};
+function majGps() {
+  const el = $('#gpsEtat'); if (!el) return;
+  const c = S.inv?.gps ? GPS.courant() : null;
+  el.className = 'gps' + (c ? ' ok' : ''); el.textContent = !S.inv?.gps ? 'GPS coupé' : c ? 'GPS ±' + c[2] + ' m' : (GPS.err || 'GPS…');
+}
+
+function vueInventaires() {
+  barre('Inventaire en plein', S.inventaires.length + ' inventaire' + (S.inventaires.length > 1 ? 's' : ''), true);
+  const is = S.inventaires.slice().sort(CP.comparerFiches);
+  let html = `<div class="row" style="justify-content:flex-end"><button class="btn" data-act="recevoir">Recevoir</button></div>`;
+  if (!is.length) html += `<div class="empty"><svg viewBox="0 0 120 80"><g fill="none" stroke="var(--line)" stroke-width="5"><circle cx="60" cy="40" r="30"/><circle cx="60" cy="40" r="16"/></g><circle cx="60" cy="40" r="6" fill="var(--paint)"/></svg>Aucun inventaire.<br>Touchez <b>+</b> pour inventorier une parcelle tige par tige (essence, diamètre), seul ou à partir d'une fiche relascopique.</div>`;
+  let grp = null; html += '<div class="list">';
+  is.forEach(inv => {
+    const g = (inv.foret || 'Sans forêt').trim();
+    if (g !== grp) { grp = g; html += `<div class="grp">${esc(g)}</div>`; }
+    const t = INV.tableau(inv, 'ess');
+    html += `<button class="item" data-act="i:ouvrir" data-id="${esc(inv.id)}"><span class="t"><b>${esc(titreInv(inv))}</b><span class="pill">${esc(inv.date ? inv.date.split('-').reverse().join('/') : 'sans date')}</span><span class="pill">${fmt(t.nbTiges, 0)} tige${t.nbTiges > 1 ? 's' : ''}</span>${inv.ficheId && S.fiches.some(f => f.id === inv.ficheId) ? '<span class="pill">fiche liée</span>' : ''}</span><span class="k">${fmt(t.total.v, 1)} <small class="muted">m³</small></span></button>`;
+  });
+  html += '</div><button class="fab" data-act="i:nouveau" aria-label="Nouvel inventaire">+</button>';
+  $('#app').innerHTML = html;
+}
+function nouvelInventaireDialogue() {
+  if (!S.fiches.length) return creerInventaire(null);
+  const fs = S.fiches.slice().sort(CP.comparerFiches);
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Nouvel inventaire</h3>
+  <p class="small muted">À partir d'une fiche relascopique : forêt, parcelle et surface sont reprises et les deux restent liées (comparaison du G/ha, report du martelage).</p>
+  <div class="list"><button class="btn pri" data-m="">Inventaire vierge</button>${fs.map(f => `<button class="btn" data-m="${esc(f.id)}" style="justify-content:flex-start">${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} <span class="muted small">&nbsp;${esc(f.date || '')}</span></button>`).join('')}
+  <button class="btn" data-m="x">Annuler</button></div></div>`;
+  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (!b || b.dataset.m === 'x') return; creerInventaire(S.fiches.find(f => f.id === b.dataset.m) || null); });
+  $('#layer').appendChild(m);
+}
+async function creerInventaire(fiche) {
+  const inv = INV.nouvelInventaire(fiche);
+  if (!fiche) { const last = S.inventaires.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) { inv.foret = last.foret; inv.essences = last.essences.slice(); inv.essPerso = JSON.parse(JSON.stringify(last.essPerso)); inv.calcul = JSON.parse(JSON.stringify(last.calcul)); } }
+  S.inventaires.push(inv); await DB.put('inventaires', nettoyer(inv)); Sync.plusTard();
+  ouvrirInventaire(inv.id, fiche ? 'saisie' : 'infos');
+  if (!fiche) setTimeout(() => document.querySelector('[data-ichamp="parcelle"]')?.focus(), 50);
+}
+function ouvrirInventaire(id, onglet = 'saisie') {
+  S.inv = S.inventaires.find(i => i.id === id); if (!S.inv) return;
+  S.invOnglet = onglet; S.invEss = null; S.invStatut = S.inv.statutDefaut || ''; S.invUG = ''; S.invDerniere = null; S.invTout = false;
+  S.vue = 'inventaire'; window.scrollTo(0, 0); vueInventaire();
+  if (S.inv.gps) GPS.start();
+}
+function vueInventaire() {
+  const inv = S.inv;
+  barre(titreInv(inv), inv.foret, true, `<button data-act="i:menu" aria-label="Actions">&#8942;</button>`);
+  const onglets = [['saisie', 'Saisie'], ['tiges', 'Tiges'], ['synthese', 'Synthèse'], ['infos', 'Infos']];
+  $('#app').innerHTML = `<div class="tabs" role="tablist" style="margin-top:0">${onglets.map(([k, t]) => `<button role="tab" aria-selected="${S.invOnglet === k}" data-act="i:onglet" data-v="${k}">${t}</button>`).join('')}</div><div id="ipanel"></div>`;
+  panelInv();
+}
+function panelInv() {
+  const el = $('#ipanel'); if (!el) return;
+  ({ saisie: panelSaisie, tiges: panelTiges, synthese: panelSynthInv, infos: panelInfosInv })[S.invOnglet](el);
+  majLastbar();
+}
+
+/* ---------- Saisie : essence puis diamètre ---------- */
+function panelSaisie(el) {
+  const inv = S.inv;
+  const parEss = {}; inv.tiges.forEach(t => (parEss[t.e] = (parEss[t.e] || 0) + INV.nbTiges(t)));
+  const crumb = `<div class="crumb"><span>${esc(titreInv(inv))}</span><span class="sep">›</span>${S.invEss ? `<b>${esc(S.invEss)}</b><span class="muted small">${esc(INV.nomEss(S.invEss, inv.essPerso))}</span><span class="sep">›</span><b>Diamètre</b>` : '<b>Essence</b>'}<span class="gps" id="gpsEtat"></span></div>`;
+  const statuts = `<div class="mode statuts" role="group" aria-label="Statut des prochaines tiges">${INV.STATUTS.map(([k, t]) => `<button class="${S.invStatut === k ? 'on' : ''}" data-act="i:statut" data-v="${k}">${t}</button>`).join('')}</div>`;
+  let grille;
+  if (!S.invEss) grille = `<div class="keys">${inv.essences.map(c => `<button class="key" data-act="i:ess" data-v="${esc(c)}"><b>${esc(c)}</b><small>${esc(INV.nomEss(c, inv.essPerso))}</small>${parEss[c] ? `<i>${parEss[c]}</i>` : ''}</button>`).join('')}<button class="key alt" data-act="i:essAutre">+ Autre</button></div>`;
+  else grille = `<div class="keys diam">${INV.classes(inv.dMin, inv.dMax).map(d => `<button class="key" data-act="i:diam" data-v="${d}"><b>${d}</b></button>`).join('')}<button class="key alt" data-act="i:diamAutre">Autre Ø</button><button class="key alt" data-act="i:essRetour" style="grid-column:span 2">← Changer d'essence</button></div>`;
+  el.innerHTML = crumb + statuts + grille + `<p class="small muted">${fmt(nbInv(inv), 0)} tige${nbInv(inv) > 1 ? 's' : ''} saisie${nbInv(inv) > 1 ? 's' : ''}. Touchez l'essence puis le diamètre : la tige est enregistrée aussitôt${inv.gps ? ' avec sa position GPS' : ''}. Le statut choisi au-dessus s'applique aux tiges suivantes.</p>`;
+  majGps();
+}
+function majLastbar() {
+  let bar = $('#lastbar');
+  if (S.vue !== 'inventaire' || S.invOnglet !== 'saisie') { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'lastbar'; bar.className = 'lastbar'; document.body.appendChild(bar); }
+  const t = S.inv.tiges.find(x => x.id === S.invDerniere);
+  bar.innerHTML = t ? `<span class="t"><span class="ok">✓</span><b>${esc(libTige(t))}</b> <span class="muted small">${esc(INV.STATUT_NOM[t.s || ''])}${t.g ? ' · GPS' : ''}</span></span><button class="btn" data-act="i:annuler">Annuler</button><button class="btn pri" data-act="i:tige" data-id="${esc(t.id)}">Détails</button>`
+    : `<span class="t muted">${fmt(nbInv(S.inv), 0)} tige${nbInv(S.inv) > 1 ? 's' : ''} dans cet inventaire</span><button class="btn" data-act="i:onglet" data-v="synthese">Synthèse</button>`;
+}
+function ajouterTige(d) {
+  const inv = S.inv;
+  const t = INV.nouvelleTige({ e: S.invEss, d, s: S.invStatut, u: S.invUG, g: inv.gps ? GPS.courant() : undefined, a: S.profil });
+  inv.tiges.push(t); S.invDerniere = t.id; S.invEss = null;
+  sauver('inventaires', inv);
+  try { navigator.vibrate && navigator.vibrate(15); } catch (x) {}
+  panelInv(); $('#lastbar')?.classList.remove('flash'); void $('#lastbar')?.offsetWidth; $('#lastbar')?.classList.add('flash');
+  if (inv.recap) ouvrirTige(t.id);
+}
+function choisirAutreEssence() {
+  const inv = S.inv, deja = new Set(inv.essences);
+  const autres = [...INV.ESSENCES, ...inv.essPerso].filter(e => !deja.has(e.c));
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Autre essence</h3><p class="small muted">Elle sera ajoutée à la grille de cet inventaire. Pour une essence absente de la liste, va dans l'onglet Infos.</p>
+  <div class="esschips">${autres.map(e => `<button data-m="${esc(e.c)}" title="${esc(e.nom)}">${esc(e.c)} <span class="muted small" style="font-weight:400">${esc(e.nom)}</span></button>`).join('') || '<span class="muted">Toutes les essences sont déjà dans la grille.</span>'}</div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-m="">Annuler</button></div></div>`;
+  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (!b?.dataset.m) return;
+    inv.essences.push(b.dataset.m); S.invEss = b.dataset.m; sauver('inventaires', inv); panelInv(); });
+  $('#layer').appendChild(m);
+}
+function saisirDiametre() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(S.invEss)} : diamètre</h3><label class="f">Diamètre mesuré (cm), arrondi à la classe de 5 cm<input type="number" id="dAutre" inputmode="decimal" min="1" step="1"></label>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-m="">Annuler</button><button class="btn pri" data-m="ok">Enregistrer</button></div></div>`;
+  const ok = () => { const v = Number($('#dAutre').value); if (!(v > 0)) return toast('Diamètre invalide.'); m.remove(); ajouterTige(INV.arrondiClasse(v)); };
+  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; if (b?.dataset.m === 'ok') return ok(); m.remove(); });
+  m.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  $('#layer').appendChild(m); $('#dAutre').focus();
+}
+
+/* ---------- Détail d'une tige ---------- */
+function ouvrirTige(id) {
+  const inv = S.inv, idx = inv.tiges.findIndex(t => t.id === id); if (idx < 0) return;
+  const t = inv.tiges[idx]; let g = t.g;
+  const essOpts = [...new Set([...inv.essences, t.e, ...INV.ESSENCES.map(e => e.c), ...inv.essPerso.map(e => e.c)])];
+  const dests = [...new Set([...inv.tiges.map(x => x.p).filter(Boolean), ...INV.DESTINATIONS])];
+  const ugl = [...new Set([inv.parcelle, ...INV.ugs(inv)].filter(Boolean))];
+  const seg = (grp, opts, cur, cls = '') => `<div class="mode ${cls}" data-grp="${grp}">${opts.map(([k, l]) => `<button type="button" class="${(cur || '') === k ? 'on' : ''}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  const m = document.createElement('div'); m.className = 'modal';
+  const gpsTxt = () => g ? `${g[0]}, ${g[1]}${g[2] !== undefined ? ' (±' + g[2] + ' m)' : ''}` : 'aucune position';
+  m.innerHTML = `<div class="card tige" role="dialog" aria-modal="true"><h3 style="margin-top:0">Tige n° ${idx + 1}</h3>
+  <div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <label class="f">Essence<select data-t="e">${essOpts.map(c => `<option value="${esc(c)}" ${c === t.e ? 'selected' : ''}>${esc(c)} · ${esc(INV.nomEss(c, inv.essPerso))}</option>`).join('')}</select></label>
+    <label class="f">Diamètre (cm)<input type="number" data-t="d" inputmode="numeric" step="5" min="5" value="${t.d}"></label>
+    <label class="f">Nombre de tiges<input type="number" data-t="n" inputmode="numeric" step="1" min="1" value="${INV.nbTiges(t)}"></label>
+    <label class="f">Parcelle / UG<input type="text" data-t="u" list="ugList" value="${esc(t.u || '')}" placeholder="${esc(inv.parcelle || '')}"></label>
+  </div>
+  <div class="lab">Statut</div>${seg('s', INV.STATUTS, t.s, 'statuts')}
+  <div class="lab">Qualité</div>${seg('q', [['', '–'], ...INV.QUALITES.map(q => [q, q])], t.q, 'c5')}
+  <div class="lab">État</div>${seg('et', [['', '–'], ...INV.ETATS.map(q => [q, q])], t.et, 'c5')}
+  <label class="f" style="margin-top:10px">Destination<input type="text" data-t="p" list="destList" value="${esc(t.p || '')}" placeholder="ex. Grume, Bois de chauffage"></label>
+  <label class="f" style="margin-top:8px">Note<input type="text" data-t="no" value="${esc(t.no || '')}"></label>
+  <p class="small muted" style="margin:10px 0 4px">GPS : <span id="tGps">${esc(gpsTxt())}</span></p>
+  <div class="row"><button type="button" class="btn" data-x="gps">Prendre la position actuelle</button>${g ? '<button type="button" class="btn" data-x="gpsX">Effacer</button>' : ''}</div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><button type="button" class="btn danger" data-x="suppr">Supprimer</button><span class="row"><button type="button" class="btn" data-x="annuler">Annuler</button><button type="button" class="btn pri" data-x="ok">Valider</button></span></div>
+  <datalist id="destList">${dests.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="ugList">${ugl.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`;
+  m.addEventListener('click', async e => {
+    const sb = e.target.closest('[data-grp] button'); if (sb) { sb.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === sb)); return; }
+    const b = e.target.closest('[data-x]'); if (!b) { if (e.target === m) m.remove(); return; }
+    const x = b.dataset.x;
+    if (x === 'annuler') return m.remove();
+    if (x === 'gps') { const c = GPS.courant(); if (!c) { GPS.start(); return toast('Position pas encore disponible, réessaie dans quelques secondes.'); } g = c; m.querySelector('#tGps').textContent = gpsTxt(); return; }
+    if (x === 'gpsX') { g = undefined; m.querySelector('#tGps').textContent = gpsTxt(); b.remove(); return; }
+    if (x === 'suppr') { if (!await confirmer('Supprimer la tige n° ' + (idx + 1) + ' ?', libTige(t) + ' sera retirée de l\'inventaire.', 'Supprimer')) return; m.remove(); supprimerTige(t.id); return; }
+    if (x === 'ok') {
+      const v = k => m.querySelector(`[data-t="${k}"]`).value.trim(), sv = k => m.querySelector(`[data-grp="${k}"] button.on`)?.dataset.v || '';
+      const d = Number(v('d')), n = Math.max(1, Math.round(Number(v('n')) || 1));
+      if (!(d > 0)) return toast('Diamètre invalide.');
+      const nt = INV.nouvelleTige({ e: v('e'), d: INV.arrondiClasse(d), n, s: sv('s'), q: sv('q'), et: sv('et'), p: v('p'), u: v('u'), g, no: v('no'), a: t.a });
+      nt.id = t.id; const k = inv.tiges.findIndex(y => y.id === t.id); if (k >= 0) inv.tiges[k] = nt;
+      S.invUG = nt.u || ''; m.remove(); sauver('inventaires', inv); panelInv();
+    }
+  });
+  $('#layer').appendChild(m);
+}
+function supprimerTige(id) {
+  const inv = S.inv; const k = inv.tiges.findIndex(t => t.id === id); if (k < 0) return;
+  const [t] = inv.tiges.splice(k, 1); inv.tigesSupprimees.push(id);
+  if (S.invDerniere === id) S.invDerniere = null;
+  sauver('inventaires', inv); panelInv(); toast('Tige ' + libTige(t) + ' supprimée');
+}
+
+/* ---------- Liste des tiges ---------- */
+function panelTiges(el) {
+  const inv = S.inv, n = inv.tiges.length, max = S.invTout ? n : 300;
+  if (!n) { el.innerHTML = `<div class="empty">Aucune tige pour l'instant. Commencez dans l'onglet <b>Saisie</b>.</div>`; return; }
+  let html = `<p class="small muted" style="margin-top:0">${fmt(nbInv(inv), 0)} tiges sur ${n} ligne${n > 1 ? 's' : ''}, la plus récente en haut. Touchez une tige pour la modifier.</p><div class="list">`;
+  for (let i = n - 1; i >= Math.max(0, n - max); i--) {
+    const t = inv.tiges[i];
+    html += `<button class="item tg" data-act="i:tige" data-id="${esc(t.id)}"><span class="no">n° ${i + 1}</span><span class="t"><b>${esc(libTige(t))}</b> <span class="muted small">${esc(INV.nomEss(t.e, inv.essPerso))}</span><br>${t.s ? `<span class="pill">${esc(INV.STATUT_NOM[t.s])}</span>` : ''}${t.q ? `<span class="pill">Qualité ${esc(t.q)}</span>` : ''}${t.et ? `<span class="pill">${esc(t.et)}</span>` : ''}${t.p ? `<span class="pill">${esc(t.p)}</span>` : ''}${t.u ? `<span class="pill">UG ${esc(t.u)}</span>` : ''}${t.no ? `<span class="pill">${esc(t.no)}</span>` : ''}</span><span class="muted small">${t.g ? 'GPS' : ''}</span></button>`;
+  }
+  html += '</div>' + (n > max ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="i:tout">Afficher les ${n - max} plus anciennes</button></div>` : '');
+  el.innerHTML = html;
+}
+
+/* ---------- Synthèse ---------- */
+function panelSynthInv(el) {
+  const inv = S.inv, SY = S.invSynth, surf = INV.surfaceCalcul(inv);
+  if (!surf) SY.parHa = false;
+  const ugs = INV.ugs(inv); if (SY.ug && !ugs.includes(SY.ug)) SY.ug = '';
+  const o = { filtre: SY.filtre, ug: SY.ug };
+  const tot = INV.tableau(inv, 'ess', o).total;
+  const ha = v => SY.parHa ? v / surf : v;
+  const UN = { n: ['Nombre', 'tiges', 0], g: ['G', 'm²', 2], v: ['V', 'm³', SY.parHa ? 1 : 2] };
+  const matriceAxe = SY.axe === 'essClasse' || SY.axe === 'essCat';
+  let html = `<div class="fields" style="grid-template-columns:repeat(${ugs.length > 1 ? 3 : 2},minmax(0,1fr))">
+    <label class="f">Tiges prises en compte<select data-ichg="filtre">${INV.FILTRES.map(([k, l]) => `<option value="${k}" ${SY.filtre === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    ${ugs.length > 1 ? `<label class="f">Parcelle / UG<select data-ichg="ug"><option value="">Toutes</option>${ugs.map(u => `<option ${SY.ug === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
+    <label class="f">Tableau<select data-ichg="axe">${INV.AXES.map(([k, l]) => `<option value="${k}" ${SY.axe === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+  <label class="check"><input type="checkbox" data-ichg="parHa" ${SY.parHa ? 'checked' : ''} ${surf ? '' : 'disabled'}> ${surf ? `Ramener à l'hectare (${fmt(surf, 2)} ha parcourus)` : 'Ramener à l\'hectare : indique la surface dans Infos'}</label>
+  <div class="tot" style="margin-top:4px">
+    <div class="stat"><span>Tiges${SY.parHa ? ' /ha' : ''}</span><b>${fmt(ha(tot.n), SY.parHa ? 1 : 0)}</b></div>
+    <div class="stat"><span>G${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.g), 2)} <small>m²</small></b></div>
+    <div class="stat"><span>V${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.v), 1)} <small>m³</small></b></div>
+  </div>
+  <p class="small muted">Ø moyen ${fmt(tot.dMoy, 1)} cm · Dg ${fmt(tot.dg, 1)} cm · volume : ${esc(INV.libelleReglage(inv.calcul))}${Object.keys(inv.calcul.parEss || {}).length ? ', réglages par essence' : ''} (onglet Infos).</p>`;
+  if (!tot.n) html += `<div class="empty">Aucune tige pour ce choix.</div>`;
+  else if (matriceAxe) {
+    const u = SY.unite, [nomU, unite, dec] = UN[u];
+    const mt = INV.matrice(inv, SY.axe === 'essCat' ? 'cat' : 'classe', o);
+    const cell = a => { const v = ha(a[u]); return a.n ? `<td>${fmtF(v, u === 'n' && !SY.parHa ? 0 : dec)}</td>` : '<td class="z">·</td>'; };
+    const lab = c => SY.axe === 'essCat' ? (INV.CATEGORIES.find(k => k[0] === c)?.[1] || c) : c;
+    html += `<div class="mode c3" role="group" aria-label="Unité">${Object.entries(UN).map(([k, [l, un]]) => `<button class="${u === k ? 'on' : ''}" data-act="i:unite" data-v="${k}">${l}${k === 'n' ? '' : ' (' + un + ')'}</button>`).join('')}</div>
+    <div class="card scroll"><table><thead><tr><th>${nomU} ${u === 'n' ? '' : unite}${SY.parHa ? ' /ha' : ''}</th>${mt.cols.map(c => `<th>${esc(lab(c))}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${mt.lignes.map(l => `<tr><td><b>${esc(l.cle)}</b></td>${mt.cols.map(c => cell(l.cells[c])).join('')}${cell(l.tot).replace('<td>', '<td><b>').replace('</td>', '</b></td>')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td>${mt.cols.map(c => cell(mt.totCol[c])).join('')}${cell(mt.total)}</tr></tfoot></table></div>
+    ${SY.axe === 'essCat' ? '<p class="small muted">Perches 10-15, PB 20-25, BM 30-45, GB 50-65, TGB 70 et plus (classes de diamètre en cm).</p>' : ''}`;
+  } else {
+    const t = INV.tableau(inv, SY.axe, o);
+    const tri = SY.tri; if (tri) t.lignes.sort((a, b) => { const x = a[tri.k], y = b[tri.k]; const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'fr', { numeric: true }); return tri.desc ? -c : c; });
+    const cols = [['cle', INV.AXES.find(a => a[0] === SY.axe)[1]], ['n', 'Nombre'], ['dMoy', 'Ø moy'], ['dg', 'Dg'], ['g', 'G m²'], ['v', 'V m³']];
+    const val = (l, k) => k === 'n' ? fmt(ha(l.n), SY.parHa ? 1 : 0) : k === 'dMoy' || k === 'dg' ? fmt(l[k], 1) : k === 'g' ? fmtF(ha(l.g), 2) : fmtF(ha(l.v), SY.parHa ? 1 : 2);
+    const lab = l => SY.axe === 'ess' ? `<b>${esc(l.cle)}</b> <span class="muted small nom">${esc(INV.nomEss(l.cle, inv.essPerso))}</span>` : SY.axe === 'classe' ? esc(l.cle) + ' cm' : esc(l.cle);
+    html += `<div class="card scroll"><table><thead><tr>${cols.map(([k, l]) => `<th><button data-act="i:tri" data-k="${k}" ${tri?.k === k ? `aria-sort="${tri.desc ? 'descending' : 'ascending'}"` : ''}>${esc(l)}${tri?.k === k ? (tri.desc ? ' ↓' : ' ↑') : ''}</button></th>`).join('')}</tr></thead>
+    <tbody>${t.lignes.map(l => `<tr><td>${lab(l)}</td>${cols.slice(1).map(([k]) => `<td>${val(l, k)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total${SY.parHa ? ' /ha' : ''}</td>${cols.slice(1).map(([k]) => `<td>${val(t.total, k)}</td>`).join('')}</tr></tfoot></table></div>
+    <p class="small muted">Touchez un en-tête pour trier. Dg : diamètre de l'arbre de surface terrière moyenne.</p>`;
+  }
+  html += carteFicheInv();
+  el.innerHTML = html;
+}
+/* Comparaison avec la fiche relascopique liée, et report des tiges à couper dans son martelage */
+function carteFicheInv() {
+  const inv = S.inv, f = inv.ficheId && S.fiches.find(x => x.id === inv.ficheId);
+  if (!f) return `<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Fiche relascopique</h3><p class="small muted" style="margin:0">Lie cet inventaire à une fiche (onglet Infos) pour comparer le G/ha avec le relascope et reporter les tiges à couper dans son martelage.</p></div>`;
+  const gi = INV.gParHaFiche(inv, 'vivantes'), gc = INV.gParHaFiche(inv, 'C'), st = CP.statsFiche(f);
+  const head = `<h3 style="margin-top:0">Fiche relascopique · ${esc(f.foret || '')} parcelle ${esc(f.parcelle || '?')}</h3>`;
+  const btns = `<div class="row" style="margin-top:10px"><button class="btn" data-act="i:ouvrirFiche">Ouvrir la fiche</button>${gc && CP.ESS.some(e => gc.g[e].some(v => v > 0)) ? '<button class="btn paint" data-act="i:reporter">Reporter les tiges « À couper » dans le martelage</button>' : ''}</div>`;
+  if (!gi) return `<div class="card" style="margin-top:14px">${head}<p class="small muted">Indique la surface parcourue (onglet Infos) pour comparer en m²/ha.</p>${btns}</div>`;
+  const totI = e => gi.g[e].reduce((a, b) => a + b, 0);
+  const ecart = (a, b) => b ? fmt((a - b) / b * 100, 0) + ' %' : '–';
+  const gfI = CP.ESS.reduce((a, e) => a + totI(e), 0);
+  return `<div class="card scroll" style="margin-top:14px">${head}
+  <table><thead><tr><th>G m²/ha</th><th>Relasc.</th><th>Invent.</th><th>Écart</th></tr></thead>
+  <tbody>${CP.ESS.map(e => `<tr><td>${e} <span class="muted small nom">${CP.ESS_NOM[e]}</span></td><td>${st.n ? fmtF(st.totEss[e]) : '–'}</td><td>${fmtF(totI(e))}</td><td>${st.n ? ecart(totI(e), st.totEss[e]) : '–'}</td></tr>`).join('')}
+  ${CP.CL.map((c, i) => `<tr class="muted"><td>dont ${c}</td><td>${st.n ? fmtF(st.totCl[i]) : '–'}</td><td>${fmtF(CP.ESS.reduce((a, e) => a + gi.g[e][i], 0))}</td><td></td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>G futaie</td><td>${st.n ? fmtF(st.gf) : '–'}</td><td>${fmtF(gfI)}</td><td>${st.n ? ecart(gfI, st.gf) : '–'}</td></tr></tfoot></table>
+  <p class="small muted" style="margin-bottom:0">Tiges vivantes de l'inventaire (sans bio mort). Les perches (10-15 cm, ${fmtF(gi.perches, 2)} m²/ha) ne sont pas comptées, comme au relascope. Essences rangées dans les groupes de la fiche (chênes indigènes, hêtre, autres feuillus, résineux).</p>${btns}</div>`;
+}
+async function reporterMartelage() {
+  const inv = S.inv, f = S.fiches.find(x => x.id === inv.ficheId), gc = INV.gParHaFiche(inv, 'C'); if (!f || !gc) return;
+  const deja = CP.ESS.some(e => f.prelev[e].some(v => v !== null && v !== ''));
+  if (deja && !await confirmer('Remplacer le martelage ?', 'La fiche a déjà des prélèvements. Ils seront remplacés par le G/ha des tiges « À couper » de l\'inventaire (le taillis n\'est pas touché).', 'Remplacer', false)) return;
+  CP.ESS.forEach(e => (f.prelev[e] = gc.g[e].map(v => (v > 0 ? Math.round(v * 100) / 100 : null))));
+  sauver('fiches', f); toast('Martelage de la fiche mis à jour.');
+}
+
+/* ---------- Infos et réglages ---------- */
+function panelInfosInv(el) {
+  const inv = S.inv, c = inv.calcul;
+  const fs = S.fiches.slice().sort(CP.comparerFiches);
+  const essReg = [...new Set([...inv.essences, ...inv.tiges.map(t => t.e)])];
+  const toutes = [...INV.ESSENCES, ...inv.essPerso];
+  const ordre = [...inv.essences.map(k => toutes.find(e => e.c === k) || { c: k, nom: k }), ...toutes.filter(e => !inv.essences.includes(e.c))];
+  el.innerHTML = `
+  <div class="fields">
+    <label class="f">Forêt<input type="text" data-ichamp="foret" value="${esc(inv.foret)}" autocomplete="off"></label>
+    <label class="f">Parcelle<input type="text" data-ichamp="parcelle" value="${esc(inv.parcelle)}" autocomplete="off"></label>
+    <label class="f">Surface (ha)<input type="number" step="0.01" inputmode="decimal" data-ichamp="surface" value="${inv.surface ?? ''}"></label>
+    <label class="f">Date<input type="date" data-ichamp="date" value="${esc(inv.date || '')}"></label>
+    <label class="f">Surface parcourue (ha)<input type="number" step="0.01" inputmode="decimal" data-ichamp="surfaceParcourue" value="${inv.surfaceParcourue ?? ''}" placeholder="= surface"></label>
+    <label class="f" style="grid-column:1/-1">Peuplement<input type="text" data-ichamp="peuplement" value="${esc(inv.peuplement)}" placeholder="ex. futaie irrégulière chêne-hêtre"></label>
+  </div>
+  <label class="f" style="margin-top:8px">Notes<textarea data-ichamp="notes">${esc(inv.notes)}</textarea></label>
+  <label class="f" style="margin-top:8px">Fiche relascopique liée<select data-ichg="ficheId"><option value="">Aucune</option>${fs.map(f => `<option value="${esc(f.id)}" ${f.id === inv.ficheId ? 'selected' : ''}>${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} (${esc(f.date || 'sans date')})</option>`).join('')}</select></label>
+
+  <h3>Calcul du volume</h3>
+  <div class="mode" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="${c.mode === 'fh' ? 'on' : ''}" data-act="i:modeCalc" data-v="fh">Coefficient FH</button><button class="${c.mode === 'tarif' ? 'on' : ''}" data-act="i:modeCalc" data-v="tarif">Tarif Schaeffer</button></div>
+  ${c.mode === 'fh' ? `<label class="f">Coefficient FH (m) : V = G × FH<input type="number" step="0.1" inputmode="decimal" data-ichamp="calcul.fh" value="${c.fh ?? ''}"></label>`
+    : `<div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Tarif<select data-ichg="tarif">${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${c.tarif === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="f">Numéro de tarif<input type="number" step="1" inputmode="numeric" data-ichamp="calcul.num" value="${c.num ?? ''}"></label></div>`}
+  <p class="small muted">${c.mode === 'fh' ? 'FH = coefficient de forme × hauteur : 11 convient à beaucoup de futaies feuillues, à ajuster selon la hauteur des arbres.' : 'Tarifs à une entrée (diamètre seul), volume bois fort tige. Vérifie 2 ou 3 tiges avec ton barème avant de te fier aux totaux.'}</p>
+  <details class="card"><summary style="cursor:pointer;font-weight:600">Réglage par essence (vide = réglage général)</summary>
+    ${essReg.map(e => { const pe = c.parEss[e] || {}; return `<div class="pe"><span><b>${esc(e)}</b> <span class="muted small">${esc(INV.nomEss(e, inv.essPerso))}</span></span>${c.mode === 'fh'
+      ? `<input type="number" step="0.1" inputmode="decimal" data-ipe="${esc(e)}" data-k="fh" value="${pe.fh ?? ''}" placeholder="FH ${c.fh ?? ''}" aria-label="FH ${esc(e)}"><span></span>`
+      : `<select data-ipe="${esc(e)}" data-k="tarif" aria-label="Tarif ${esc(e)}"><option value="">Général</option>${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${pe.tarif === k ? 'selected' : ''}>${l.replace('Schaeffer ', 'Sch. ')}</option>`).join('')}</select><input type="number" step="1" inputmode="numeric" data-ipe="${esc(e)}" data-k="num" value="${pe.num ?? ''}" placeholder="n° ${c.num ?? ''}" aria-label="Numéro ${esc(e)}">`}</div>`; }).join('')}
+  </details>
+
+  <h3>Saisie</h3>
+  <div class="fields">
+    <label class="f">Plus petit diamètre<input type="number" step="5" min="5" inputmode="numeric" data-ichamp="dMin" value="${inv.dMin}"></label>
+    <label class="f">Plus gros diamètre<input type="number" step="5" min="10" inputmode="numeric" data-ichamp="dMax" value="${inv.dMax}"></label>
+    <label class="f" style="grid-column:span 2">Statut par défaut<select data-ichg="statutDefaut">${INV.STATUTS.map(([k, l]) => `<option value="${k}" ${inv.statutDefaut === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  </div>
+  <label class="check"><input type="checkbox" data-ichg="gps" ${inv.gps ? 'checked' : ''}> Enregistrer la position GPS de chaque tige</label>
+  <label class="check"><input type="checkbox" data-ichg="recap" ${inv.recap ? 'checked' : ''}> Ouvrir le détail après chaque tige (qualité, destination…)</label>
+
+  <h3>Essences de la grille</h3>
+  <p class="small muted" style="margin-top:0">Touchez pour ajouter ou retirer. La grille suit l'ordre d'ajout.</p>
+  <div class="esschips">${ordre.map(e => `<button class="${inv.essences.includes(e.c) ? 'on' : ''}" data-act="i:essToggle" data-v="${esc(e.c)}" title="${esc(e.nom)}">${esc(e.c)}</button>`).join('')}</div>
+  <div class="fields" style="margin-top:10px">
+    <label class="f">Nouveau code<input type="text" id="epCode" maxlength="4" placeholder="ex. COR" autocomplete="off"></label>
+    <label class="f">Nom<input type="text" id="epNom" placeholder="ex. Cormier"></label>
+    <label class="f">Groupe (fiche)<select id="epGrp">${CP.ESS.map(e => `<option value="${e}" ${e === 'AF' ? 'selected' : ''}>${CP.ESS_NOM[e]}</option>`).join('')}</select></label>
+    <label class="f">&nbsp;<button class="btn" data-act="i:essPerso">Ajouter</button></label>
+  </div>`;
+}
+function menuInventaire() {
+  const inv = S.inv;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Inventaire ${esc(titreInv(inv).toLowerCase())}</h3><div class="list">
+  <button class="btn paint" data-m="xlsx">Exporter en Excel</button><button class="btn" data-m="csv">Exporter les tiges en CSV</button><button class="btn pri" data-m="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-m="supprimer">Supprimer l'inventaire</button><button class="btn" data-m="">Fermer</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
+    if (a === 'xlsx') exportInvExcel();
+    if (a === 'csv') telecharger(INV.nomFichierInventaire(inv, 'csv'), INV.csv([INV.enTetesTiges, ...INV.lignesTiges(inv)]), 'text/csv;charset=utf-8');
+    if (a === 'envoyer') envoyerInventaire(inv);
+    if (a === 'supprimer' && await confirmer('Supprimer cet inventaire ?', `${titreInv(inv)} et ses ${inv.tiges.length} tiges seront effacés.`, 'Supprimer')) {
+      await supprimer('inventaires', inv.id); S.inventaires = S.inventaires.filter(x => x.id !== inv.id); S.inv = null; stopInv(); go('inventaires');
+    }
+  });
+  $('#layer').appendChild(m);
+}
+async function exportInvExcel() {
+  try { const bytes = await INV.ecrireXlsx(JSZip, INV.feuillesExcel(S.inv, S.invSynth.filtre)); await telecharger(INV.nomFichierInventaire(S.inv, 'xlsx'), new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); }
+  catch (e) { toast('Export impossible : ' + e.message); }
+}
+async function envoyerInventaire(inv) {
+  const s = x => String(x || '').replace(/[\\/:*?"<>|\s]+/g, '-');
+  const nom = `Inventaire_${s(inv.foret)}_${s(inv.parcelle)}${S.profil ? '_' + s(S.profil) : ''}`.replace(/-+/g, '-').replace(/[-.]+$/, '') + '.json';
+  const data = JSON.stringify({ app: 'centre-pro', type: 'inventaires', version: VERSION, de: S.profil, date: new Date().toISOString(), inventaires: [nettoyer(inv)] });
+  try { const file = new File([data], nom, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Inventaire ' + titreInv(inv) }); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  await telecharger(nom, data, 'application/json');
+}
+async function recevoirInventaires(d) {
+  const bilan = [];
+  for (const recu of d.inventaires) {
+    INV.migrerInventaire(recu);
+    const cible = S.inventaires.find(x => x.id === recu.id) || S.inventaires.find(x => INV.cleInventaire(x) === INV.cleInventaire(recu));
+    if (cible) { const r = INV.fusionnerInventaires(cible, recu); Object.assign(cible, r.inv); sauver('inventaires', cible); bilan.push(`${titreInv(cible)} : ${r.ajoutees} tige(s) ajoutée(s)${r.majs ? ', ' + r.majs + ' mise(s) à jour' : ''}`); }
+    else { recu.modifie = Date.now(); S.inventaires.push(recu); await DB.put('inventaires', nettoyer(recu)); Sync.plusTard(); bilan.push(`${titreInv(recu)} : nouvel inventaire ajouté (${recu.tiges.length} tiges)`); }
+  }
+  if (S.vue === 'inventaires') vueInventaires(); if (S.vue === 'inventaire') panelInv();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Inventaire${d.inventaires.length > 1 ? 's' : ''} reçu${d.inventaires.length > 1 ? 's' : ''}${d.de ? ' de ' + esc(d.de) : ''}</h3>${bilan.map(b => `<p class="small">${esc(b)}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="btn pri" data-r="1">OK</button></div></div>`;
+  m.addEventListener('click', e => { if (e.target.closest('[data-r]') || e.target === m) m.remove(); });
+  $('#layer').appendChild(m);
+}
+async function invClic(a, b) {
+  const inv = S.inv, SY = S.invSynth;
+  if (a === 'nouveau') return nouvelInventaireDialogue();
+  if (a === 'ouvrir') return ouvrirInventaire(b.dataset.id);
+  if (!inv) return;
+  if (a === 'onglet') { S.invOnglet = b.dataset.v; S.invEss = null; document.querySelectorAll('.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.invOnglet)); panelInv(); window.scrollTo(0, 0); }
+  else if (a === 'menu') menuInventaire();
+  else if (a === 'statut') { S.invStatut = b.dataset.v; document.querySelectorAll('.mode.statuts button').forEach(x => x.classList.toggle('on', x === b)); }
+  else if (a === 'ess') { S.invEss = b.dataset.v; panelInv(); }
+  else if (a === 'essRetour') { S.invEss = null; panelInv(); }
+  else if (a === 'essAutre') choisirAutreEssence();
+  else if (a === 'diam') ajouterTige(+b.dataset.v);
+  else if (a === 'diamAutre') saisirDiametre();
+  else if (a === 'annuler') { if (S.invDerniere) supprimerTige(S.invDerniere); }
+  else if (a === 'tige') ouvrirTige(b.dataset.id);
+  else if (a === 'tout') { S.invTout = true; panelInv(); }
+  else if (a === 'unite') { SY.unite = b.dataset.v; panelInv(); }
+  else if (a === 'tri') { const k = b.dataset.k; SY.tri = SY.tri?.k === k ? (SY.tri.desc ? null : { k, desc: true }) : { k, desc: k !== 'cle' }; panelInv(); }
+  else if (a === 'ouvrirFiche') { const f = S.fiches.find(x => x.id === inv.ficheId); if (f) { stopInv(); S.fiche = f; S.onglet = 'martelage'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); } }
+  else if (a === 'reporter') reporterMartelage();
+  else if (a === 'modeCalc') { inv.calcul.mode = b.dataset.v; sauver('inventaires', inv); panelInv(); }
+  else if (a === 'essToggle') { const c = b.dataset.v, k = inv.essences.indexOf(c); if (k >= 0) inv.essences.splice(k, 1); else inv.essences.push(c); b.classList.toggle('on', k < 0); sauver('inventaires', inv); }
+  else if (a === 'essPerso') {
+    const c = ($('#epCode').value || '').trim().toUpperCase(), nom = ($('#epNom').value || '').trim() || c;
+    if (!c) return toast('Écris un code d\'essence.');
+    if (INV.ESS_PAR_CODE[c] || inv.essPerso.some(e => e.c === c)) { if (!inv.essences.includes(c)) inv.essences.push(c); }
+    else { inv.essPerso.push({ c, nom, grp: $('#epGrp').value }); inv.essences.push(c); }
+    sauver('inventaires', inv); panelInv(); toast(c + ' ajoutée à la grille');
+  }
+}
+function invInput(t) {
+  const inv = S.inv; if (!inv) return;
+  if (t.dataset.ichamp) {
+    const k = t.dataset.ichamp, nums = ['surface', 'surfaceParcourue', 'dMin', 'dMax', 'calcul.fh', 'calcul.num'];
+    let v = nums.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
+    if (k === 'dMin' || k === 'dMax') { if (!(v >= 5)) return; v = INV.arrondiClasse(v); }
+    if (k.startsWith('calcul.')) inv.calcul[k.slice(7)] = v ?? (k === 'calcul.fh' ? 11 : 10); else inv[k] = v;
+    if (inv.dMax < inv.dMin) inv.dMax = inv.dMin;
+    sauver('inventaires', inv);
+    if (k === 'parcelle' || k === 'foret') barre(titreInv(inv), inv.foret, true, `<button data-act="i:menu" aria-label="Actions">&#8942;</button>`);
+  }
+  if (t.dataset.ipe) {
+    const e = t.dataset.ipe, k = t.dataset.k, pe = (inv.calcul.parEss[e] ||= {});
+    if (t.value === '') delete pe[k]; else pe[k] = k === 'tarif' ? t.value : Number(t.value);
+    if (!Object.keys(pe).length) delete inv.calcul.parEss[e];
+    sauver('inventaires', inv);
+  }
+}
+function invChange(t) {
+  const inv = S.inv, k = t.dataset.ichg; if (!inv || !k) return;
+  if (['filtre', 'ug', 'axe'].includes(k)) { S.invSynth[k] = t.value; if (k === 'axe') S.invSynth.tri = null; panelInv(); return; }
+  if (k === 'parHa') { S.invSynth.parHa = t.checked; panelInv(); return; }
+  if (k === 'ficheId') inv.ficheId = t.value || null;
+  if (k === 'tarif') inv.calcul.tarif = t.value;
+  if (k === 'statutDefaut') { inv.statutDefaut = t.value; S.invStatut = t.value; }
+  if (k === 'gps') { inv.gps = t.checked; if (t.checked) GPS.start(); else GPS.stop(); }
+  if (k === 'recap') inv.recap = t.checked;
+  sauver('inventaires', inv);
+}
+
 /* ================= COMPTE ET SYNCHRO ================= */
 const CFG = self.CP_CONFIG || {};
 const Sync = (() => {
   let B = null, user = null, enCours = false, encore = false, timer = null, jetonFrais = false, reessai = false;
-  const etat = { texte: '', erreur: '', derniere: null };
+  const etat = { texte: '', erreur: '', derniere: null, erreurInv: '' };
   const okDomaine = u => !CFG.domaine || (u?.email || '').toLowerCase().endsWith('@' + CFG.domaine);
   const pret = () => B && user && user.emailVerified && okDomaine(user);
   const CHUNK = 700000;
@@ -1162,8 +1629,11 @@ const Sync = (() => {
       }
       meta.push = debut;
       meta.pull = maxVu; await DB.put('meta', meta); reessai = false;
+      // Inventaires : synchro à part, pour qu'un refus (règles Firestore sans la collection « inventaires ») ne bloque pas les fiches et les cloisos
+      try { recus += await syncInventaires(); etat.erreurInv = ''; }
+      catch (e) { etat.erreurInv = /permission|PERMISSION|insufficient/.test((e.code || '') + ' ' + (e.message || '')) ? 'Inventaires non synchronisés : le serveur refuse la collection « inventaires » (règles Firestore à compléter).' : 'Inventaires non synchronisés : ' + (e.message || e); }
       etat.derniere = new Date(); etat.texte = '';
-      if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos'].includes(S.vue)) go(S.vue); else toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); }
+      if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos', 'inventaires'].includes(S.vue)) go(S.vue); else { if (S.vue === 'inventaire') panelInv(); toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); } }
     } catch (e) {
       const refus = /permission|PERMISSION|insufficient/.test((e.code || '') + ' ' + (e.message || ''));
       if (refus && !reessai) { reessai = true; jetonFrais = false; encore = true; etat.texte = 'Renouvellement de la connexion…'; return; }
@@ -1171,19 +1641,51 @@ const Sync = (() => {
       etat.texte = '';
     } finally { enCours = false; majCompte(); if (encore) { encore = false; lancer(); } }
   }
+  async function syncInventaires() {
+    const mid = 'syncinv_' + user.uid, st = 'inventaires';
+    const meta = (await DB.get('meta', mid)) || { id: mid, push: 0, pull: 0 };
+    const debut = Date.now(); let recus = 0, maxVu = meta.pull; const recusIci = {};
+    for (const d of await B.lireDepuis(st, Math.max(0, meta.pull - 600000))) {
+      maxVu = Math.max(maxVu, d.modifie || 0);
+      const ouvert = S.inv && S.inv.id === d.id ? S.inv : null; // l'inventaire en cours de saisie peut avoir des tiges pas encore écrites
+      const loc = ouvert || await DB.get(st, d.id);
+      if (loc && (loc.modifie || 0) === (d.modifie || 0)) continue;
+      let rec = d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : { ...JSON.parse(d.json), modifie: d.modifie };
+      if (loc && !loc.supprime && !rec.supprime && (loc.modifie || 0) > meta.push) {
+        // modifié ici ET ailleurs depuis la dernière synchro : on fusionne, même si la copie locale est la plus récente
+        INV.migrerInventaire(rec);
+        const r = INV.fusionnerInventaires(loc, rec);
+        if (!r.ajoutees && !r.majs && r.inv.tiges.length === loc.tiges.length && r.inv.tigesSupprimees.length === (loc.tigesSupprimees || []).length) continue; // rien de neuf
+        rec = r.inv;
+      } else if (loc && (loc.modifie || 0) > (d.modifie || 0)) continue;
+      else recusIci[d.id] = d.modifie;
+      await DB.put(st, nettoyer(rec)); recus++;
+      if (ouvert && !rec.supprime) Object.assign(S.inv, rec);
+    }
+    let trop = [];
+    for (const x of (await DB.all(st)) || []) {
+      if ((x.modifie || 0) <= meta.push || recusIci[x.id] === x.modifie) continue;
+      const json = x.supprime ? '' : JSON.stringify(nettoyer(x));
+      if (json.length > 1000000) { trop.push(x.parcelle || x.id); continue; } // limite d'un document Firestore
+      await B.ecrire(st, x.id, { json, modifie: x.modifie || debut, supprime: !!x.supprime });
+    }
+    meta.push = debut; meta.pull = maxVu; await DB.put('meta', meta);
+    if (trop.length) throw new Error('inventaire trop gros pour la synchro (' + trop.join(', ') + ') : exporte-le ou scinde-le');
+    return recus;
+  }
   const msgErr = e => ({ 'auth/invalid-credential': 'Adresse ou mot de passe incorrect.', 'auth/wrong-password': 'Adresse ou mot de passe incorrect.', 'auth/user-not-found': 'Aucun compte avec cette adresse.',
     'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse : connecte-toi.', 'auth/weak-password': 'Mot de passe trop court (6 caractères minimum).', 'auth/invalid-email': 'Adresse e-mail invalide.',
     'auth/network-request-failed': 'Pas de réseau.', 'auth/too-many-requests': 'Trop d\'essais, réessaie dans quelques minutes.' }[e?.code] || ('Erreur : ' + (e?.message || e)));
   function carteHTML() {
     if (!B) return `<p class="small muted" style="margin:0">${CFG.firebase || self.CPFirebaseMock ? esc(etat.erreur || 'Chargement…') : 'Synchro pas encore configurée sur cette version.'}</p>`;
-    if (!user) return `<p class="small muted" style="margin-top:0">Connecte-toi avec ton adresse ${CFG.domaine ? '@' + esc(CFG.domaine) : ''} pour retrouver tes fiches et tes cloisos sur tous tes appareils.</p>
+    if (!user) return `<p class="small muted" style="margin-top:0">Connecte-toi avec ton adresse ${CFG.domaine ? '@' + esc(CFG.domaine) : ''} pour retrouver tes fiches, tes cloisos et tes inventaires sur tous tes appareils.</p>
       <div class="fields" style="grid-template-columns:minmax(0,1fr)"><label class="f">Adresse e-mail<input type="text" id="cEmail" inputmode="email" autocomplete="username" placeholder="prenom.nom@${esc(CFG.domaine || 'exemple.fr')}"></label>
       <label class="f">Mot de passe<input type="password" id="cMdp" autocomplete="current-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px;width:100%"></label></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="cConnexion">Se connecter</button><button class="btn" data-act="cCreer">Créer mon compte</button><button class="btn" data-act="cOubli" style="border:0">Mot de passe oublié</button></div>`;
     if (!user.emailVerified) return `<p style="margin-top:0">Un mail de confirmation a été envoyé à <b>${esc(user.email)}</b>. Ouvre le lien qu'il contient (regarde aussi dans les indésirables). Si la page dit que le lien est expiré ou déjà utilisé, c'est souvent que la messagerie l'a déjà ouvert pour toi : touche simplement « J'ai confirmé ». Si tu renvoies un mail, seul le dernier reçu marche.</p>
       <div class="row"><button class="btn pri" data-act="cVerifie">J'ai confirmé</button><button class="btn" data-act="cRenvoyer">Renvoyer le mail</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
     if (!okDomaine(user)) return `<p style="margin-top:0">Connecté avec <b>${esc(user.email)}</b>, mais seules les adresses @${esc(CFG.domaine)} peuvent synchroniser.</p><div class="row"><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
-    return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span></p>
+    return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span>${etat.erreurInv && !etat.erreur ? `<br><span class="small" style="color:var(--danger)">${esc(etat.erreurInv)}</span>` : ''}</p>
       <div class="row"><button class="btn pri" data-act="cSync">Synchroniser maintenant</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
   }
   function majCompte() { const el = $('#compte'); if (el) el.innerHTML = carteHTML(); }
@@ -1211,26 +1713,28 @@ async function exportTout() {
   const fichiers = [];
   for (const p of S.cloisos) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
   // app: 'centre-pro' gardé volontairement (ancien nom) : compatibilité avec les sauvegardes existantes et les collègues pas encore à jour
-  const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), fichiers };
+  const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, inventaires: S.inventaires, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), fichiers };
   await telecharger(`Fieldrop_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 }
 async function importTout() {
   const f = await choisirFichier('.json,application/json'); if (!f) return;
   try {
     const d = JSON.parse(await f.text()); if (d.app !== 'centre-pro') throw new Error('ce fichier ne vient pas de Fieldrop (ni de Centre Pro)');
-    let nf = 0, nc = 0;
+    let nf = 0, nc = 0, ni = 0;
     for (const r of d.fichiers || []) await DB.put('fichiers', { id: r.id, nom: r.nom, blob: new Blob([b64ToBytes(r.b64)], { type: r.type }) });
     for (const x of d.fiches || []) { const cur = S.fiches.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('fiches', x); nf++; } }
     for (const x of d.cloisos || []) { const cur = S.cloisos.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('cloisos', x); nc++; } }
-    await charger(); vueAccueil(); toast(`Importé : ${nf} fiche(s), ${nc} projet(s) cloisos (le plus récent est gardé).`);
+    for (const x of d.inventaires || []) { const cur = S.inventaires.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('inventaires', x); ni++; } }
+    await charger(); vueAccueil(); toast(`Importé : ${nf} fiche(s), ${nc} projet(s) cloisos, ${ni} inventaire(s) (le plus récent est gardé).`);
   } catch (e) { toast('Import impossible : ' + e.message); }
 }
 
 /* ================= NAVIGATION ET ÉVÉNEMENTS ================= */
-function go(v) { S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAccueil, fiches: vueFiches, cloisos: vueCloisos })[v](); }
+function go(v) { stopInv(); S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAccueil, fiches: vueFiches, cloisos: vueCloisos, inventaires: vueInventaires })[v](); }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'retour') { if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
+  if (a.startsWith('i:')) return invClic(a.slice(2), b);
+  if (a === 'retour') { if (S.vue === 'inventaire') { S.inv = null; go('inventaires'); } else if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
   else if (a === 'go') go(b.dataset.v);
   else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); f.placettes[0].auteur = S.profil; const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
   else if (a === 'ouvrirFiche') { S.fiche = S.fiches.find(f => f.id === b.dataset.id); S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); }
@@ -1266,6 +1770,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, a = t.dataset.act, p = S.projet;
+  if (t.dataset.ichg) return invChange(t);
   if (a === 'parallele') { p.parallele = t.checked; sauver('cloisos', p); majStatsProjet(); dessiner(); }
   if (a === 'numeros') { p.numeros = t.checked; sauver('cloisos', p); dessiner(); }
   if (a === 'brut') { p.brut = t.checked; sauver('cloisos', p); dessiner(); }
@@ -1282,6 +1787,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if ((t.dataset.ichamp || t.dataset.ipe) && S.vue === 'inventaire') return invInput(t);
   if (t.dataset.champ && S.fiche) {
     const k = t.dataset.champ; S.fiche[k] = k === 'surface' ? (t.value === '' ? null : Number(t.value)) : t.value; sauver('fiches', S.fiche);
     if (k === 'parcelle' || k === 'foret') barre('Parcelle ' + (S.fiche.parcelle || '?'), S.fiche.foret, true, `<button data-act="menuFiche" aria-label="Actions">&#8942;</button>`);
@@ -1292,15 +1798,21 @@ document.addEventListener('input', e => {
 async function charger() {
   S.profil = (await DB.get('meta', 'profil'))?.nom || S.profil || '';
   S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime);
-  for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime); }
+  for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime);
+  S.inventaires = ((await DB.all('inventaires')) || []).filter(x => !x.supprime);
+  for (const i of S.inventaires) if (INV.migrerInventaire(i)) await DB.put('inventaires', nettoyer(i));
+  if (S.inv) { const k = S.inventaires.findIndex(i => i.id === S.inv.id); if (k >= 0) S.inventaires[k] = S.inv; } // l'inventaire ouvert reste le même objet
+}
 (async () => {
   await DB.open(); await charger(); vueAccueil(); Sync.init();
-  window.CPdebug = { S, V, CP, ED, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
+  window.CPdebug = { S, V, CP, INV, ED, GPS, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
   try {
     if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      const avait = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait) bandeauMaj(); });
+      // Le service worker annonce sa version : si elle diffère de celle de la page, la page est périmée
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'version' && plusRecente(e.data.version, VERSION)) nouvelleVersion(e.data.version); });
+      navigator.serviceWorker.addEventListener('controllerchange', () => navigator.serviceWorker.controller?.postMessage('version'));
+      navigator.serviceWorker.ready.then(r => r.active?.postMessage('version')).catch(() => {});
     }
   } catch (e) {}
   try { navigator.storage?.persist?.(); } catch (e) {}
