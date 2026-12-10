@@ -62,6 +62,65 @@
     return ch;
   }
 
+  /* Données venues d'ailleurs (fichier reçu, sauvegarde, synchro) : champs connus remis au bon type avant affichage.
+     Une donnée déjà correcte ressort identique ; les champs inconnus sont gardés. Renvoie null si inutilisable. */
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const txt = v => typeof v === 'string' ? v : (typeof v === 'number' && isFinite(v)) || typeof v === 'boolean' ? String(v) : '';
+  const nb = v => typeof v === 'number' ? (isFinite(v) ? v : null) : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null;
+  const ident = v => typeof v === 'string' && v && v.length <= 200 ? v : typeof v === 'number' && isFinite(v) ? String(v) : null;
+  const tps = v => nb(v) ?? 0;
+  const objet = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const liste = v => Array.isArray(v) ? v : [];
+  function assainirTige(t) {
+    if (!objet(t)) return null;
+    const id = ident(t.id), d = nb(t.d); if (!id || !(d > 0 && d < 10000)) return null;
+    t.id = id; t.d = d; t.e = txt(t.e).slice(0, 12) || '?';
+    if (t.n !== undefined) { const n = nb(t.n); if (n === null || n < 1) delete t.n; else t.n = Math.min(Math.round(n), 100000); }
+    if (t.s !== undefined && !own(STATUT_NOM, t.s)) delete t.s;
+    if (t.q !== undefined && !QUALITES.includes(t.q)) delete t.q;
+    ['et', 'p', 'u', 'no', 'a'].forEach(k => { if (t[k] !== undefined) t[k] = txt(t[k]); });
+    if (t.g !== undefined) {
+      const g = t.g, ok = Array.isArray(g) && typeof g[0] === 'number' && typeof g[1] === 'number' && Math.abs(g[0]) <= 90 && Math.abs(g[1]) <= 180;
+      if (ok) t.g = typeof g[2] === 'number' && isFinite(g[2]) ? [g[0], g[1], g[2]] : [g[0], g[1]]; else delete t.g;
+    }
+    if (t.m !== undefined) t.m = tps(t.m);
+    return t;
+  }
+  function assainirInventaire(inv) {
+    if (!objet(inv)) return null;
+    const id = ident(inv.id); if (!id) return null;
+    if (inv.supprime) return { id, supprime: true, modifie: tps(inv.modifie) };
+    inv.id = id;
+    ['foret', 'parcelle', 'peuplement', 'notes'].forEach(k => { if (inv[k] !== undefined) inv[k] = txt(inv[k]); });
+    if (inv.date !== undefined) inv.date = typeof inv.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(inv.date) ? inv.date : '';
+    ['surface', 'surfaceParcourue'].forEach(k => { if (inv[k] !== undefined) inv[k] = nb(inv[k]); });
+    if (inv.ficheId !== undefined) inv.ficheId = ident(inv.ficheId);
+    if (inv.essences !== undefined) inv.essences = liste(inv.essences).filter(c => typeof c === 'string' && c && c.length <= 12);
+    if (inv.essPerso !== undefined) inv.essPerso = liste(inv.essPerso).filter(e => objet(e) && typeof e.c === 'string' && e.c && e.c.length <= 12)
+      .map(e => ({ ...e, nom: txt(e.nom) || e.c, grp: ['CHE', 'HET', 'AF', 'AR'].includes(e.grp) ? e.grp : 'AF' }));
+    // diamètres bornés : une grille de 5 à 500 cm (une valeur énorme bloquerait l'écran de saisie)
+    ['dMin', 'dMax'].forEach(k => { if (inv[k] !== undefined) { const v = nb(inv[k]); inv[k] = v >= 5 && v <= 500 ? arrondiClasse(v) : (k === 'dMin' ? 10 : 100); } });
+    if (typeof inv.dMin === 'number' && typeof inv.dMax === 'number' && inv.dMax < inv.dMin) inv.dMax = inv.dMin;
+    if (inv.statutDefaut !== undefined && !own(STATUT_NOM, inv.statutDefaut)) inv.statutDefaut = '';
+    if (inv.gps !== undefined) inv.gps = !!inv.gps;
+    if (inv.calcul !== undefined) {
+      const c = objet(inv.calcul) ? inv.calcul : {};
+      c.mode = c.mode === 'tarif' ? 'tarif' : 'fh'; c.fh = nb(c.fh) ?? 11; c.tarif = own(TARIFS, c.tarif) ? c.tarif : 'SchL'; c.num = nb(c.num) ?? 10;
+      const pe = {};
+      if (objet(c.parEss)) for (const [e, r] of Object.entries(c.parEss)) {
+        if (!objet(r) || e === '__proto__') continue; const o = {};
+        if (nb(r.fh) !== null) o.fh = nb(r.fh); if (own(TARIFS, r.tarif)) o.tarif = r.tarif; if (nb(r.num) !== null) o.num = nb(r.num);
+        if (Object.keys(o).length) pe[e] = o;
+      }
+      c.parEss = pe; inv.calcul = c;
+    }
+    if (inv.tiges !== undefined) inv.tiges = liste(inv.tiges).map(assainirTige).filter(Boolean);
+    if (inv.tigesSupprimees !== undefined) inv.tigesSupprimees = liste(inv.tigesSupprimees).map(ident).filter(Boolean);
+    if (inv.cree !== undefined) inv.cree = tps(inv.cree);
+    inv.modifie = tps(inv.modifie);
+    return inv;
+  }
+
   /* ---------- Volume ---------- */
   const surfTerriere = d => Math.PI * (d / 100) ** 2 / 4; // m²
   /* Tarifs Schaeffer à une entrée (D en cm, V bois fort tige en m³) */
@@ -184,7 +243,9 @@
     });
   }
   function csv(lignes) {
-    const c = v => typeof v === 'number' ? String(v).replace('.', ',') : /[;"\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+    const c = v => { if (typeof v === 'number') return String(v).replace('.', ',');
+      let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // pas de formule cachée dans un texte saisi
+      return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return '﻿' + lignes.map(l => l.map(c).join(';')).join('\r\n');
   }
   function libelleReglage(calc) {
@@ -217,7 +278,7 @@
       { nom: 'Qualité', lignes: simple('qual', 'Qualité') }
     ];
   }
-  const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const colRef = i => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
   /* Classeur .xlsx minimal (texte et nombres, 1re ligne en gras) */
   async function ecrireXlsx(JSZip, feuilles) {
@@ -252,7 +313,7 @@
   }
 
   const API = { ESSENCES, ESS_PAR_CODE, ESS_DEFAUT, STATUTS, STATUT_NOM, QUALITES, ETATS, DESTINATIONS, CATEGORIES, TARIFS, FILTRES, AXES,
-    nomEss, grpEss, categorie, classeFiche, classes, arrondiClasse, nouvelInventaire, nouvelleTige, nbTiges, migrerInventaire,
+    nomEss, grpEss, categorie, classeFiche, classes, arrondiClasse, nouvelInventaire, nouvelleTige, nbTiges, migrerInventaire, assainirInventaire, assainirTige,
     surfTerriere, volTarif, reglage, volumeUnitaire, passeFiltre, tableau, matrice, surfaceCalcul, ugs, gParHaFiche,
     fusionnerInventaires, cleInventaire, lignesTiges, enTetesTiges, csv, libelleReglage, feuillesExcel, ecrireXlsx, nomFichierInventaire };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.INV = API;

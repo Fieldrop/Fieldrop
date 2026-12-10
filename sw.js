@@ -2,11 +2,11 @@
    La page (index.html) est demandée au réseau en premier : une nouvelle version arrive dès qu'il y a du réseau.
    Quand une nouvelle version s'installe, la page ouverte se recharge seule (ou affiche « Recharger » si une saisie est en cours).
    Les autres fichiers portent le numéro de version (?v=…) : ils sont gardés en cache et remplacés à chaque version. */
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 const CACHE = 'fieldrop-' + VERSION;
 const v = f => f + '?v=' + VERSION;
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png',
-  v('core.js'), v('config.js'), v('modele.js'), v('inventaire.js'), v('lib/jszip.js'), v('lib/pdf-lib.js'), v('lib/pdf.js'), v('lib/pdf.worker.js'), v('lib/firebase-sync.js'), v('lib/leaflet.js'), v('lib/leaflet.css')];
+  v('core.js'), v('config.js'), v('modele.js'), v('inventaire.js'), v('app.js'), v('lib/jszip.js'), v('lib/pdf-lib.js'), v('lib/pdf.js'), v('lib/pdf.worker.js'), v('lib/firebase-sync.js'), v('lib/leaflet.js'), v('lib/leaflet.css')];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);

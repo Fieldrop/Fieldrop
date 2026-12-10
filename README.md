@@ -14,10 +14,16 @@ Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les ide
 
 ## Tests
 
-`node tests/inventaire.test.js` (logique du module Inventaire, sans navigateur).
+`node tests/inventaire.test.js` (logique du module Inventaire) et `node tests/securite.test.js` (données reçues, imports), sans navigateur.
+
+## Sécurité
+
+- Le code de l'appli est dans `app.js` (plus de JavaScript dans `index.html`) : la page déclare une politique de sécurité (CSP) qui n'autorise que les scripts du site, Firebase et les fonds IGN.
+- Toute donnée venue d'ailleurs (fichier reçu d'un collègue, sauvegarde, synchro) est remise au bon type avant affichage (`CP.assainirFiche`, `CP.assainirCloiso`, `INV.assainirInventaire`).
+- La restriction aux adresses @onf.fr faite dans l'appli ne protège rien à elle seule : ce sont les règles Firestore qui protègent les données. Règles de référence : [`firestore.rules`](firestore.rules), à coller dans la console Firebase (Firestore Database > Règles).
 
 ## Synchro des inventaires
 
 Les inventaires vont dans la collection Firestore `users/{uid}/inventaires`. Si les règles de sécurité listent les collections une par une, il faut y ajouter `inventaires` (sinon l'appli l'indique sur l'accueil ; fiches et cloisos continuent de se synchroniser).
 
-Version 1.6.1
+Version 1.6.2
