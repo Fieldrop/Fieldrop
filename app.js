@@ -1,7 +1,7 @@
 /* Fieldrop (ex-Centre Pro) — interface, stockage local, synchro, partage.
    Sorti de index.html en 1.6.2 : la politique de sécurité (CSP) interdit le JavaScript écrit dans la page. */
 {
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -12,8 +12,6 @@ const fmtF = (v, d = 1) => (v === null || isNaN(v)) ? '–' : Number(v).toLocale
 const initiales = n => String(n || '?').split(/[\s.]+/).filter(Boolean).map(x => x[0].toUpperCase()).join('').slice(0, 3);
 // JSON venu d'un fichier ou du serveur : la clé « __proto__ » est ignorée (elle pourrait modifier le comportement des objets)
 const lireJSON = t => JSON.parse(t, (k, v) => (k === '__proto__' ? undefined : v));
-// Remise au bon type des données venues d'ailleurs ; en cas d'imprévu on garde la donnée telle quelle plutôt que de bloquer l'appli
-const sur = (fn, x) => { try { return fn(x); } catch (e) { return x; } };
 const nomFichierSur = x => String(x || '').replace(/[\\/:*?"<>|\u0000-\u001F]+/g, '-').trim();
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const { ESS, ESS_NOM, CL } = CP;
@@ -58,6 +56,7 @@ async function viderSauvegardes() {
   for (const [id, [store, obj]] of Object.entries(enAttente)) { clearTimeout(saveTimers[id]); delete enAttente[id]; await DB.put(store, nettoyer(obj)).catch(() => {}); }
 }
 const nettoyer = obj => JSON.parse(JSON.stringify(obj, (k, v) => k === 'analyse' ? undefined : v));
+const memeContenu = (a, b) => JSON.stringify({ ...nettoyer(a), modifie: 0 }) === JSON.stringify({ ...nettoyer(b), modifie: 0 });
 async function supprimer(store, id) { // pierre tombale : la suppression part aussi sur les autres appareils
   await DB.put(store, { id, supprime: true, modifie: Date.now() }); Sync.plusTard();
 }
@@ -148,6 +147,7 @@ function vueAccueil() {
     <p class="small muted" style="margin-top:0">${DB.persistant ? 'Tout est enregistré sur cet appareil et marche sans réseau.' : 'Stockage local indisponible dans cette vue : les données seront perdues à la fermeture. Exportez une sauvegarde.'}
     Une sauvegarde fichier sert de copie de secours, ou à transférer sans compte.</p>
     <div class="row"><button class="btn" data-act="exportTout">Exporter une sauvegarde</button><button class="btn" data-act="importTout">Importer une sauvegarde</button></div>
+    ${S.secours ? `<p class="small muted" style="margin:10px 0 6px">Copie de secours faite automatiquement sur cet appareil le ${esc(new Date(S.secours.date).toLocaleDateString('fr-FR'))}, avant le passage à la version ${esc(S.secours.vers)}. Elle ne sert qu'en cas de problème.</p><button class="btn" data-act="exportSecours">Exporter la copie de secours</button>` : ''}
   </div>
   `;
 }
@@ -1526,12 +1526,19 @@ const Sync = (() => {
       for (const st of ['fiches', 'cloisos']) {
         for (const d of await B.lireDepuis(st, depuis)) {
           maxVu = Math.max(maxVu, d.modifie || 0);
-          const loc = await DB.get(st, d.id);
-          if (loc && (loc.modifie || 0) >= (d.modifie || 0)) continue;
+          const ouvert = st === 'fiches' && S.fiche && S.fiche.id === d.id ? nettoyer(S.fiche) : null; // la fiche à l'écran peut avoir une saisie pas encore écrite
+          const loc = ouvert || await DB.get(st, d.id);
+          if (loc && (loc.modifie || 0) === (d.modifie || 0)) continue;
           let rec = d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : (st === 'fiches' ? CP.assainirFiche : CP.assainirCloiso)({ ...lireJSON(d.json), id: d.id, modifie: d.modifie });
           if (!rec) continue;
-          // fiche modifiée ici ET ailleurs depuis la dernière synchro : on fusionne au lieu d'écraser
-          if (st === 'fiches' && loc && !loc.supprime && !rec.supprime && (loc.modifie || 0) > meta.push) rec = CP.fusionnerFiches(rec, loc).fiche;
+          const locPlusRecente = loc && (loc.modifie || 0) > (d.modifie || 0);
+          if (st === 'fiches' && loc && !loc.supprime && !rec.supprime && (loc.modifie || 0) > meta.push) {
+            // fiche modifiée ici ET ailleurs depuis la dernière synchro : on fusionne au lieu d'écraser, même si la copie d'ici est la plus récente
+            // (aucune placette perdue ; en cas de valeur différente, la version la plus récente garde la sienne)
+            const r = locPlusRecente ? CP.fusionnerFiches(loc, rec) : CP.fusionnerFiches(rec, loc);
+            if (locPlusRecente && memeContenu(r.fiche, loc)) continue; // rien de neuf venant de l'autre appareil
+            rec = r.fiche;
+          } else if (locPlusRecente) continue;
           else recusIci[st + d.id] = d.modifie;
           await DB.put(st, rec); recus++;
           if (st === 'fiches' && S.fiche && S.fiche.id === d.id && !rec.supprime) { Object.assign(S.fiche, rec); if (S.vue === 'fiche') panel(); }
@@ -1641,6 +1648,28 @@ const Sync = (() => {
 })();
 
 /* ================= SAUVEGARDE ================= */
+/* Copie de secours locale : à la première ouverture d'une nouvelle version, tout ce qui est sur l'appareil (fiches, cloisos,
+   inventaires, tels quels) est copié avant que cette version n'y touche. Les deux dernières copies sont gardées.
+   Les plans (fichiers) ne sont jamais modifiés par une mise à jour : ils restent à leur place. */
+async function copieDeSecours() {
+  try {
+    if (!DB.persistant) return;
+    const mv = await DB.get('meta', 'version');
+    if (mv && mv.v === VERSION) return;
+    const [fiches, cloisos, inventaires] = await Promise.all(['fiches', 'cloisos', 'inventaires'].map(st => DB.all(st)));
+    if ((fiches || []).length || (cloisos || []).length || (inventaires || []).length) {
+      const prec = await DB.get('meta', 'secours');
+      if (prec) await DB.put('meta', { ...prec, id: 'secours_prec' });
+      await DB.put('meta', { id: 'secours', avant: mv?.v || '', vers: VERSION, date: Date.now(), fiches: fiches || [], cloisos: cloisos || [], inventaires: inventaires || [] });
+    }
+    await DB.put('meta', { id: 'version', v: VERSION });
+  } catch (e) {}
+}
+async function exportSecours() {
+  const c = await DB.get('meta', 'secours'); if (!c) return toast('Aucune copie de secours sur cet appareil.');
+  const data = { app: 'centre-pro', version: c.avant || 'copie', date: new Date(c.date).toISOString(), copieDeSecours: true, fiches: c.fiches, inventaires: c.inventaires, cloisos: c.cloisos, fichiers: [] };
+  await telecharger(`Fieldrop_copie_secours_${new Date(c.date).toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+}
 async function exportTout() {
   const fichiers = [];
   for (const p of S.cloisos) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
@@ -1703,6 +1732,7 @@ document.addEventListener('click', async e => {
   else if (a === 'exportSHP') exportSHP();
   else if (a === 'menuProjet') menuProjet();
   else if (a === 'exportTout') exportTout();
+  else if (a === 'exportSecours') exportSecours();
   else if (a.startsWith('c') && ['cConnexion', 'cCreer', 'cOubli', 'cVerifie', 'cRenvoyer', 'cDeco', 'cSync'].includes(a)) Sync.action(a);
   else if (a === 'importTout') importTout();
 });
@@ -1735,14 +1765,15 @@ document.addEventListener('input', e => {
 
 async function charger() {
   S.profil = (await DB.get('meta', 'profil'))?.nom || S.profil || '';
-  S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime).map(x => sur(CP.assainirFiche, x)).filter(Boolean);
-  for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime).map(x => sur(CP.assainirCloiso, x)).filter(Boolean);
-  S.inventaires = ((await DB.all('inventaires')) || []).filter(x => !x.supprime).map(x => sur(INV.assainirInventaire, x)).filter(Boolean);
+  const sec = await DB.get('meta', 'secours'); S.secours = sec ? { date: sec.date, vers: sec.vers, avant: sec.avant } : null;
+  S.fiches = ((await DB.all('fiches')) || []).filter(x => !x.supprime);
+  for (const f of S.fiches) if (CP.migrerFiche(f, S.profil)) await DB.put('fiches', nettoyer(f)); S.cloisos = ((await DB.all('cloisos')) || []).filter(x => !x.supprime);
+  S.inventaires = ((await DB.all('inventaires')) || []).filter(x => !x.supprime);
   for (const i of S.inventaires) if (INV.migrerInventaire(i)) await DB.put('inventaires', nettoyer(i));
   if (S.inv) { const k = S.inventaires.findIndex(i => i.id === S.inv.id); if (k >= 0) S.inventaires[k] = S.inv; } // l'inventaire ouvert reste le même objet
 }
 (async () => {
-  await DB.open(); await charger(); vueAccueil(); Sync.init();
+  await DB.open(); await copieDeSecours(); await charger(); vueAccueil(); Sync.init();
   window.CPdebug = { S, V, CP, INV, ED, GPS, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
   try {
     if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {

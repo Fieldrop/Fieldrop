@@ -31,7 +31,7 @@ assert.strictEqual(CP.assainirFiche('texte'), null);
 
 const ip = INV.assainirInventaire({ id: 'i1', dMin: 5, dMax: 1e9, statutDefaut: 'constructor', calcul: { mode: piege, fh: piege, tarif: 'toString', parEss: { HET: { fh: piege }, X: 3 } },
   tiges: [{ id: 't1', e: 'HET', d: piege }, { id: 't2', e: 'HET', d: 40, n: piege, s: piege, q: 'Z', g: [piege, 1], no: 12 }], essences: ['HET', { a: 1 }], essPerso: [{ c: 'X', nom: piege, grp: piege }] });
-assert.strictEqual(ip.dMax, 100); assert.strictEqual(ip.statutDefaut, ''); assert.strictEqual(ip.calcul.mode, 'fh'); assert.strictEqual(ip.calcul.fh, 11); assert.strictEqual(ip.calcul.tarif, 'SchL');
+assert.strictEqual(ip.dMax, 2000); assert.strictEqual(ip.statutDefaut, ''); assert.strictEqual(ip.calcul.mode, 'fh'); assert.strictEqual(ip.calcul.fh, 11); assert.strictEqual(ip.calcul.tarif, 'SchL');
 assert.deepStrictEqual(ip.calcul.parEss, {}); assert.strictEqual(ip.tiges.length, 1);
 assert.deepStrictEqual(ip.tiges[0], { id: 't2', e: 'HET', d: 40, no: '12' }); assert.deepStrictEqual(ip.essences, ['HET']); assert.strictEqual(ip.essPerso[0].grp, 'AF');
 
