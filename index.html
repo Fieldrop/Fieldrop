@@ -232,11 +232,15 @@ const DB = (() => {
 const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '',
   inventaires: [], inv: null, invOnglet: 'saisie', invEss: null, invStatut: '', invUG: '', invDerniere: null, invTout: false,
   invSynth: { axe: 'ess', filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null } };
-const saveTimers = {};
+const saveTimers = {}, enAttente = {};
 function sauver(store, obj) {
   obj.modifie = Date.now();
-  clearTimeout(saveTimers[obj.id]);
-  saveTimers[obj.id] = setTimeout(() => DB.put(store, nettoyer(obj)).then(() => Sync.plusTard()).catch(e => toast('Erreur d\'enregistrement : ' + e.message)), 300);
+  clearTimeout(saveTimers[obj.id]); enAttente[obj.id] = [store, obj];
+  saveTimers[obj.id] = setTimeout(() => { delete enAttente[obj.id]; DB.put(store, nettoyer(obj)).then(() => Sync.plusTard()).catch(e => toast('Erreur d\'enregistrement : ' + e.message)); }, 300);
+}
+/* Écrit tout de suite les enregistrements en attente (avant un rechargement) */
+async function viderSauvegardes() {
+  for (const [id, [store, obj]] of Object.entries(enAttente)) { clearTimeout(saveTimers[id]); delete enAttente[id]; await DB.put(store, nettoyer(obj)).catch(() => {}); }
 }
 const nettoyer = obj => JSON.parse(JSON.stringify(obj, (k, v) => k === 'analyse' ? undefined : v));
 async function supprimer(store, id) { // pierre tombale : la suppression part aussi sur les autres appareils
@@ -284,11 +288,20 @@ function choisirFichier(accept) {
 const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const blobToB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
 
+/* Nouvelle version installée : on recharge tout seul si rien n'est en cours de saisie, sinon bandeau « Recharger » */
+const plusRecente = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function nouvelleVersion(v) {
+  const occupe = document.querySelector('.modal') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  // une seule tentative automatique par version (hors ligne, la page en cache peut rester l'ancienne : pas de boucle)
+  let deja = false; try { deja = sessionStorage.getItem('fieldrop-maj') === v; sessionStorage.setItem('fieldrop-maj', v); } catch (e) {}
+  if (occupe || deja) return bandeauMaj();
+  await viderSauvegardes(); location.reload();
+}
 function bandeauMaj() {
   if ($('#maj')) return;
   const d = document.createElement('div'); d.id = 'maj'; d.className = 'toast'; d.style.bottom = 'calc(160px + env(safe-area-inset-bottom))';
   d.innerHTML = 'Nouvelle version prête. <button class="btn paint" style="margin-left:8px;min-height:36px">Recharger</button>';
-  d.querySelector('button').onclick = () => setTimeout(() => location.reload(), 400); // laisse finir les enregistrements en cours
+  d.querySelector('button').onclick = async () => { await viderSauvegardes(); location.reload(); };
   $('#layer').appendChild(d);
 }
 /* ---------- Barre du haut ---------- */
@@ -1795,9 +1808,11 @@ async function charger() {
   window.CPdebug = { S, V, CP, INV, ED, GPS, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
   try {
     if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      const avait = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait) bandeauMaj(); });
+      // Le service worker annonce sa version : si elle diffère de celle de la page, la page est périmée
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'version' && plusRecente(e.data.version, VERSION)) nouvelleVersion(e.data.version); });
+      navigator.serviceWorker.addEventListener('controllerchange', () => navigator.serviceWorker.controller?.postMessage('version'));
+      navigator.serviceWorker.ready.then(r => r.active?.postMessage('version')).catch(() => {});
     }
   } catch (e) {}
   try { navigator.storage?.persist?.(); } catch (e) {}
