@@ -4,7 +4,7 @@ Appli web de terrain pour l'ONF, utilisable hors ligne et installable depuis Chr
 
 - **Fiches relascopiques** : saisie des surfaces terrières par placette (CHE, HET, AF, AR × PB, BM, GB + taillis), moyennes, structure, martelage, export dans le modèle Excel Diag_G.
 - **Cloisos** : import de la couche Relevé (zip SHP), redressement, calage sur le plan vierge, raccord aux limites, éditeur (points, segments, lignes, tracé droit / courbe / lisse, raccourcis clavier), export PDF tamponné et SHP Lambert 93.
-- **Inventaire en plein** : saisie tige par tige en deux touches (essence, classe de diamètre) avec position GPS, statut (sur pied, à couper, réservée, bio), qualité, état, destination ; volume au coefficient FH ou aux tarifs Schaeffer ; synthèses par essence, classe de diamètre, catégorie de grosseur, destination, qualité (total ou /ha) ; export Excel et CSV. Un inventaire peut être lié à une fiche relascopique : comparaison du G/ha et report des tiges à couper dans le martelage.
+- **Inventaire en plein** : saisie tige par tige en deux touches (essence, classe de diamètre) avec position GPS, statut (sur pied, à couper, réservée, bio), qualité, état, destination ; volume au coefficient FH ou aux tarifs Schaeffer ; synthèses par essence, classe de diamètre, catégorie de grosseur, destination, qualité (total ou /ha) ; export Excel et CSV ; carte des tiges sur fond IGN (plan ou photo aérienne, Leaflet embarqué dans `lib/`, licence BSD-2). Un inventaire peut être lié à une fiche relascopique : comparaison du G/ha et report des tiges à couper dans le martelage.
 - **Synchro** : compte @onf.fr (Firebase), chacun ne voit que ses données.
 - **Partage entre collègues** : une fiche s'envoie en fichier ; la même parcelle se fusionne sans perte, chaque placette garde son auteur.
 
@@ -20,4 +20,4 @@ Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les ide
 
 Les inventaires vont dans la collection Firestore `users/{uid}/inventaires`. Si les règles de sécurité listent les collections une par une, il faut y ajouter `inventaires` (sinon l'appli l'indique sur l'accueil ; fiches et cloisos continuent de se synchroniser).
 
-Version 1.5.1
+Version 1.6.0

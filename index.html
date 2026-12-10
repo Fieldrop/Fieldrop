@@ -162,6 +162,21 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .key:active{background:var(--soft);transform:translateY(1px)}
 .key.alt{border-bottom-color:var(--line);font-weight:700;font-size:16px;color:var(--mute)}
 .keys.diam .key{min-height:70px}.keys.diam .key b{font-size:30px}
+.mtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:900px){.mtiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:170px;padding:16px;border-radius:18px;border:1px solid var(--line);border-bottom:5px solid var(--forest);background:var(--card);text-align:left;color:var(--ink)}
+.mtile svg{width:42px;height:42px;color:var(--forest)}
+.mtile b{font-size:22px;line-height:1.1}.mtile span{font-size:13.5px;color:var(--mute);line-height:1.3}
+.mtile.pri{background:var(--forestbg);border-color:var(--forestbg);border-bottom-color:var(--paint);color:#fff}
+.mtile.pri svg{color:var(--paint)}.mtile.pri span{color:rgba(255,255,255,.8)}
+.mtile:active{transform:translateY(1px)}
+button.prow{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;min-height:48px;align-items:center}
+.top .globe{border:1px solid rgba(255,255,255,.4);border-radius:50%;width:44px;height:44px;display:grid;place-items:center}
+.carte{height:calc(100vh - 260px);min-height:320px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
+.legende{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px;color:var(--mute)}
+.legende i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.legende i.moi{background:#2563eb;border-width:3px}
+.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif}
 .tabs.inv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tabs.inv button{padding:0 2px;min-height:48px;font-size:13.5px}
 .rtete{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
@@ -210,14 +225,14 @@ td.z{color:var(--mute)}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.5.1"></script>
-<script src="modele.js?v=1.5.1"></script>
-<script src="core.js?v=1.5.1"></script>
-<script src="inventaire.js?v=1.5.1"></script>
-<script src="config.js?v=1.5.1"></script>
+<script src="lib/jszip.js?v=1.6.0"></script>
+<script src="modele.js?v=1.6.0"></script>
+<script src="core.js?v=1.6.0"></script>
+<script src="inventaire.js?v=1.6.0"></script>
+<script src="config.js?v=1.6.0"></script>
 <script>
 {
-const VERSION = '1.5.1';
+const VERSION = '1.6.0';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -1217,42 +1232,69 @@ async function creerInventaire(fiche) {
   const inv = INV.nouvelInventaire(fiche);
   if (!fiche) { const last = S.inventaires.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) { inv.foret = last.foret; inv.essences = last.essences.slice(); inv.essPerso = JSON.parse(JSON.stringify(last.essPerso)); inv.calcul = JSON.parse(JSON.stringify(last.calcul)); } }
   S.inventaires.push(inv); await DB.put('inventaires', nettoyer(inv)); Sync.plusTard();
-  ouvrirInventaire(inv.id, fiche ? 'saisie' : 'param');
+  ouvrirInventaire(inv.id, fiche ? 'menu' : 'param');
+  if (!fiche) { S.invParam = 'entete'; panelInv(); }
   if (!fiche) setTimeout(() => document.querySelector('[data-ichamp="parcelle"]')?.focus(), 50);
 }
-function ouvrirInventaire(id, onglet = 'saisie') {
+function ouvrirInventaire(id, onglet = 'menu') {
   S.inv = S.inventaires.find(i => i.id === id); if (!S.inv) return;
-  S.invOnglet = onglet; S.invDerniere = null; S.invTout = false; S.invSynth.vue = null;
+  S.invOnglet = onglet; S.invParam = null; S.invDerniere = null; S.invTout = false; S.invSynth.vue = null;
   S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false };
   S.invDest = ''; S.invUG = '';
   S.vue = 'inventaire'; window.scrollTo(0, 0); vueInventaire();
   if (S.inv.gps) GPS.start();
 }
-const ONGLETS_INV = [['saisie', 'Saisie'], ['tiges', 'Tiges'], ['synthese', 'Synthèses'], ['param', 'Paramètres']];
-function vueInventaire() {
-  const inv = S.inv;
-  barre(titreInv(inv), inv.foret, true, `<button data-act="i:menu" aria-label="Actions">&#8942;</button>`);
-  $('#app').innerHTML = `<div class="tabs inv" role="tablist" style="margin-top:0">${ONGLETS_INV.map(([k, t]) => `<button role="tab" aria-selected="${S.invOnglet === k}" data-act="i:onglet" data-v="${k}">${t}</button>`).join('')}</div><div id="ipanel"></div>`;
-  panelInv();
+const ECRANS_INV = { menu: '', saisie: 'Saisie', tiges: 'Tiges', synthese: 'Synthèses', param: 'Paramètres', carte: 'Carte des tiges' };
+const NOMS_PARAM = { entete: 'En-tête de la parcelle', volume: 'Calcul du volume', saisie: 'Saisie', essences: 'Essences', exports: 'Exports et partage' };
+function vueInventaire() { $('#app').innerHTML = `<div id="ipanel"></div>`; panelInv(); }
+/* Barre du haut : nom de la parcelle + écran en cours ; la flèche revient toujours d'un écran */
+function majBarreInv() {
+  const inv = S.inv, k = S.invOnglet;
+  let sous = k === 'menu' ? inv.foret : ECRANS_INV[k];
+  if (k === 'param' && S.invParam) sous += ' · ' + NOMS_PARAM[S.invParam];
+  if (k === 'synthese' && S.invSynth.vue) sous += ' · ' + INV.AXES.find(a => a[0] === S.invSynth.vue)[1];
+  const globe = k === 'synthese' && !S.invSynth.vue ? `<button data-act="i:onglet" data-v="carte" aria-label="Carte des tiges" title="Carte des tiges" class="globe"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.8 2.6 4.2 5.8 4.2 9.5s-1.4 6.9-4.2 9.5c-2.8-2.6-4.2-5.8-4.2-9.5S9.2 5.1 12 2.5z"/></svg></button>` : '';
+  barre(titreInv(inv), sous, true, globe);
 }
 function panelInv() {
   const el = $('#ipanel'); if (!el) return;
-  document.querySelectorAll('.tabs.inv button').forEach(t => t.setAttribute('aria-selected', t.dataset.v === S.invOnglet));
-  ({ saisie: panelSaisie, tiges: panelTiges, synthese: panelSynthInv, param: panelParamInv })[S.invOnglet](el);
+  if (S.invOnglet !== 'carte' && carteInv) { carteInv.remove(); carteInv = null; }
+  majBarreInv();
+  ({ menu: panelMenuInv, saisie: panelSaisie, tiges: panelTiges, synthese: panelSynthInv, param: panelParamInv, carte: panelCarteInv })[S.invOnglet](el);
   majBarreActions();
 }
-/* Retour (flèche du haut) : une étape en arrière dans la saisie ou les synthèses, sinon on quitte l'inventaire */
+/* Retour (flèche du haut) : un écran en arrière ; depuis l'accueil de la parcelle, retour à la liste des inventaires */
 function retourInv() {
-  const Z = S.invSaisie;
-  if (S.invOnglet === 'saisie' && Z.etape === 'recap') { if (Z.editId) { allerOnglet(Z.depuis); return true; } Z.etape = 'diam'; panelInv(); return true; }
-  if (S.invOnglet === 'saisie' && Z.etape !== 'ess') { Z.etape = Z.retourRecap ? 'recap' : 'ess'; Z.retourRecap = false; panelInv(); return true; }
-  if (S.invOnglet === 'synthese' && S.invSynth.vue) { S.invSynth.vue = null; panelInv(); window.scrollTo(0, 0); return true; }
+  const Z = S.invSaisie, k = S.invOnglet;
+  if (k === 'saisie' && Z.etape === 'recap') { if (Z.editId) { allerOnglet(Z.depuis); return true; } Z.etape = 'diam'; panelInv(); return true; }
+  if (k === 'saisie' && Z.etape !== 'ess') { Z.etape = Z.retourRecap ? 'recap' : 'ess'; Z.retourRecap = false; panelInv(); return true; }
+  if (k === 'synthese' && S.invSynth.vue) { S.invSynth.vue = null; panelInv(); window.scrollTo(0, 0); return true; }
+  if (k === 'param' && S.invParam) { S.invParam = null; panelInv(); window.scrollTo(0, 0); return true; }
+  if (k === 'carte') { allerOnglet('synthese'); return true; }
+  if (k !== 'menu') { allerOnglet('menu'); return true; }
   return false;
 }
 function allerOnglet(k) {
-  S.invOnglet = k; S.invSynth.vue = null;
+  S.invOnglet = k; S.invSynth.vue = null; S.invParam = null;
   if (k === 'saisie' || S.invSaisie.editId) S.invSaisie = { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false };
   panelInv(); window.scrollTo(0, 0);
+}
+/* Accueil de la parcelle : 4 gros boutons */
+function panelMenuInv(el) {
+  const inv = S.inv, t = INV.tableau(inv, 'ess').total;
+  const ico = {
+    saisie: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="24" cy="24" r="8" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M24 2v8M24 38v8M2 24h8M38 24h8" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>',
+    tiges: '<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M17 12h24M17 24h24M17 36h24"/></g><g fill="currentColor"><circle cx="8" cy="12" r="3"/><circle cx="8" cy="24" r="3"/><circle cx="8" cy="36" r="3"/></g></svg>',
+    synthese: '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><rect x="6" y="26" width="8" height="16" rx="2"/><rect x="20" y="16" width="8" height="26" rx="2"/><rect x="34" y="6" width="8" height="36" rx="2"/></g></svg>',
+    param: '<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 12h22M38 12h4M6 24h6M22 24h20M6 36h26M42 36h0"/></g><g fill="none" stroke="currentColor" stroke-width="3.5"><circle cx="33" cy="12" r="5"/><circle cx="17" cy="24" r="5"/><circle cx="37" cy="36" r="5"/></g></svg>'
+  };
+  const tuiles = [
+    ['saisie', 'Saisie', 'Essence, diamètre, puis les détails de la tige'],
+    ['tiges', 'Tiges', fmt(t.n, 0) + ' tige' + (t.n > 1 ? 's' : '') + ' saisie' + (t.n > 1 ? 's' : '') + ' : revoir, corriger, supprimer'],
+    ['synthese', 'Synthèses', 'Totaux, tableaux et carte · ' + fmt(t.v, 1) + ' m³'],
+    ['param', 'Paramètres', 'Parcelle, volume, essences, exports']];
+  el.innerHTML = `<p class="muted small" style="margin:0 2px 10px">${esc([inv.date ? inv.date.split('-').reverse().join('/') : '', inv.surface ? fmt(inv.surface, 2) + ' ha' : '', inv.peuplement].filter(Boolean).join(' · ') || 'Complète l\'en-tête dans Paramètres')}</p>
+  <div class="mtiles">${tuiles.map(([k, n, d]) => `<button class="mtile ${k === 'saisie' ? 'pri' : ''}" data-act="i:onglet" data-v="${k}">${ico[k]}<b>${n}</b><span>${esc(d)}</span></button>`).join('')}</div>`;
 }
 
 /* ---------- Saisie : 1. essence  2. diamètre  3. récap tige ---------- */
@@ -1386,15 +1428,15 @@ function panelSynthInv(el) {
     <div class="stat"><span>G${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.g), 2)} <small>m²</small></b></div>
     <div class="stat"><span>V${SY.parHa ? ' /ha' : ''}</span><b>${fmtF(ha(tot.v), 1)} <small>m³</small></b></div></div>`;
   if (!SY.vue) {
-    el.innerHTML = `<div class="card">
-      <div class="prow"><span>Surface parcourue</span><b>${surf ? fmt(surf, 2) + ' ha' : '<span class="muted">à renseigner</span>'}</b></div>
-      <div class="prow"><span>Calcul du volume</span><b>${esc(INV.libelleReglage(inv.calcul).replace(' (V = G × FH)', ''))}</b></div>
+    el.innerHTML = `${resume}<div class="card" style="margin-top:12px">
+      <button class="prow" data-act="i:paramDirect" data-v="entete"><span>Surface parcourue</span><b>${surf ? fmt(surf, 2) + ' ha' : '<span class="muted">à renseigner</span>'} ›</b></button>
+      <button class="prow" data-act="i:paramDirect" data-v="volume"><span>Calcul du volume</span><b>${esc(INV.libelleReglage(inv.calcul).replace(' (V = G × FH)', ''))} ›</b></button>
       <label class="f" style="margin-top:8px">Répartition (tiges prises en compte)<select data-ichg="filtre">${INV.FILTRES.map(([k, l]) => `<option value="${k}" ${SY.filtre === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       ${ugs.length > 1 ? `<label class="f" style="margin-top:8px">Parcelle / UG<select data-ichg="ug"><option value="">Toutes</option>${ugs.map(u => `<option ${SY.ug === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
       <label class="check"><input type="checkbox" data-ichg="parHa" ${SY.parHa ? 'checked' : ''} ${surf ? '' : 'disabled'}> Ramener à l'hectare</label>
-      <button class="btn" data-act="i:onglet" data-v="param" style="width:100%;margin-top:4px">Modifier surface et calcul (Paramètres)</button></div>
-      <div style="margin-top:12px">${resume}</div>
-      <div class="list" style="margin-top:12px">${INV.AXES.map(([k, l]) => `<button class="item big1" data-act="i:svue" data-v="${k}"><span class="t"><b>${esc(l)}</b></span><span class="muted">›</span></button>`).join('')}</div>
+      </div>
+      <div class="list" style="margin-top:12px">${INV.AXES.map(([k, l]) => `<button class="item big1" data-act="i:svue" data-v="${k}"><span class="t"><b>${esc(l)}</b></span><span class="muted" style="font-size:22px">›</span></button>`).join('')}
+      <button class="item big1" data-act="i:onglet" data-v="carte"><span class="t"><b>Carte des tiges</b><span class="muted small">position GPS de chaque tige</span></span><span class="muted" style="font-size:22px">›</span></button></div>
       ${carteFicheInv()}`;
     return;
   }
@@ -1425,6 +1467,38 @@ function panelSynthInv(el) {
     <p class="small muted">Touche un en-tête pour trier. Dg : diamètre de l'arbre de surface terrière moyenne.</p>`;
   }
   el.innerHTML = html;
+}
+/* ---------- Carte des tiges (fond IGN, en ligne ; les points restent visibles hors ligne) ---------- */
+let carteInv = null;
+async function chargerLeaflet() {
+  if (!document.querySelector('link[data-leaflet]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'lib/leaflet.css?v=' + VERSION; l.dataset.leaflet = '1'; document.head.appendChild(l); }
+  await chargerScript('lib/leaflet.js'); return self.L;
+}
+const COUL_STATUT = { '': '#1d6b40', C: '#ff6a2b', R: '#2563eb', BV: '#0d9488', BM: '#6b7280' };
+const FONDS_IGN = {
+  plan: ['Plan', 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}'],
+  photo: ['Photo aérienne', 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}']
+};
+async function panelCarteInv(el) {
+  const inv = S.inv, SY = S.invSynth;
+  S.invFond ||= 'photo';
+  const pts = inv.tiges.map((t, i) => ({ t, i })).filter(({ t }) => t.g && INV.passeFiltre(t, SY.filtre, SY.ug));
+  const sans = inv.tiges.filter(t => !t.g && INV.passeFiltre(t, SY.filtre, SY.ug)).length;
+  el.innerHTML = `<div class="mode c3" role="group" aria-label="Fond de carte">${Object.entries(FONDS_IGN).map(([k, [l]]) => `<button class="${S.invFond === k ? 'on' : ''}" data-act="i:fond" data-v="${k}">${l}</button>`).join('')}<button data-act="i:centrer">Recentrer</button></div>
+  <div id="carteInv" class="carte"></div>
+  <div class="legende">${INV.STATUTS.map(([k, l]) => `<span><i style="background:${COUL_STATUT[k]}"></i>${l}</span>`).join('')}<span><i class="moi"></i>Ma position</span></div>
+  <p class="small muted">${pts.length} tige${pts.length > 1 ? 's' : ''} placée${pts.length > 1 ? 's' : ''}${sans ? ` · ${sans} sans position GPS` : ''} · répartition : ${esc((INV.FILTRES.find(f => f[0] === SY.filtre) || INV.FILTRES[0])[1])}. Touche un point pour voir la tige. Le fond de carte demande du réseau.</p>`;
+  let L; try { L = await chargerLeaflet(); } catch (e) { $('#carteInv').innerHTML = '<div class="empty">Carte indisponible hors ligne tant qu\'elle n\'a pas été ouverte une première fois.</div>'; return; }
+  if (S.invOnglet !== 'carte' || !$('#carteInv')) return;
+  if (carteInv) { carteInv.remove(); carteInv = null; }
+  const m = carteInv = L.map('carteInv', { zoomControl: true, attributionControl: true }).setView([46.6, 2.5], 6); // vue initiale obligatoire avant d'ajouter les points
+  L.tileLayer(FONDS_IGN[S.invFond][1], { maxNativeZoom: 19, maxZoom: 21, attribution: '© IGN' }).addTo(m);
+  const groupe = L.featureGroup().addTo(m);
+  pts.forEach(({ t, i }) => L.circleMarker([t.g[0], t.g[1]], { radius: Math.max(5, Math.min(14, t.d / 6)), color: '#fff', weight: 1.5, fillColor: COUL_STATUT[t.s || ''] || '#1d6b40', fillOpacity: .9 })
+    .bindPopup(`<b>n° ${i + 1} · ${esc(libTige(t))}</b><br>${esc(INV.nomEss(t.e, inv.essPerso))} · ${esc(INV.STATUT_NOM[t.s || ''])}${t.q ? ' · qualité ' + esc(t.q) : ''}${t.p ? '<br>' + esc(t.p) : ''}${t.g[2] !== undefined ? '<br><span style="color:#667">précision ±' + t.g[2] + ' m</span>' : ''}<br><button class="btn" style="margin-top:6px;min-height:36px" data-act="i:tige" data-id="${esc(t.id)}">Modifier</button>`).addTo(groupe));
+  const moi = GPS.courant(); if (moi) L.circleMarker([moi[0], moi[1]], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(m);
+  const centrer = () => { if (pts.length) m.fitBounds(groupe.getBounds().pad(0.15), { maxZoom: 19 }); else if (moi) m.setView([moi[0], moi[1]], 17); else m.setView([46.6, 2.5], 6); };
+  m._centrer = centrer; centrer();
 }
 /* Comparaison avec la fiche relascopique liée, et report des tiges à couper dans son martelage */
 function carteFicheInv() {
@@ -1459,9 +1533,8 @@ function panelParamInv(el) {
   const essReg = [...new Set([...inv.essences, ...inv.tiges.map(t => t.e)])];
   const toutes = [...INV.ESSENCES, ...inv.essPerso];
   const ordre = [...inv.essences.map(k => toutes.find(e => e.c === k) || { c: k, nom: k }), ...toutes.filter(e => !inv.essences.includes(e.c))];
-  el.innerHTML = `
-  <div class="card"><h3 style="margin-top:0">En-tête de la parcelle</h3>
-  <div class="fields">
+  const sections = {
+    entete: () => `  <div class="card">  <div class="fields">
     <label class="f">Forêt<input type="text" data-ichamp="foret" value="${esc(inv.foret)}" autocomplete="off"></label>
     <label class="f">Parcelle<input type="text" data-ichamp="parcelle" value="${esc(inv.parcelle)}" autocomplete="off"></label>
     <label class="f">Surface (ha)<input type="number" step="0.01" inputmode="decimal" data-ichamp="surface" value="${inv.surface ?? ''}"></label>
@@ -1470,10 +1543,8 @@ function panelParamInv(el) {
     <label class="f" style="grid-column:1/-1">Peuplement<input type="text" data-ichamp="peuplement" value="${esc(inv.peuplement)}" placeholder="ex. futaie irrégulière chêne-hêtre"></label>
   </div>
   <label class="f" style="margin-top:8px">Notes<textarea data-ichamp="notes">${esc(inv.notes)}</textarea></label>
-  <label class="f" style="margin-top:8px">Fiche relascopique liée<select data-ichg="ficheId"><option value="">Aucune</option>${fs.map(f => `<option value="${esc(f.id)}" ${f.id === inv.ficheId ? 'selected' : ''}>${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} (${esc(f.date || 'sans date')})</option>`).join('')}</select></label></div>
-
-  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Calcul du volume</h3>
-  <div class="mode" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="${c.mode === 'fh' ? 'on' : ''}" data-act="i:modeCalc" data-v="fh">Coefficient FH</button><button class="${c.mode === 'tarif' ? 'on' : ''}" data-act="i:modeCalc" data-v="tarif">Tarif Schaeffer</button></div>
+  <label class="f" style="margin-top:8px">Fiche relascopique liée<select data-ichg="ficheId"><option value="">Aucune</option>${fs.map(f => `<option value="${esc(f.id)}" ${f.id === inv.ficheId ? 'selected' : ''}>${esc(f.foret || '')} · Parcelle ${esc(f.parcelle || '?')} (${esc(f.date || 'sans date')})</option>`).join('')}</select></label></div>`,
+    volume: () => `  <div class="card">  <div class="mode" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="${c.mode === 'fh' ? 'on' : ''}" data-act="i:modeCalc" data-v="fh">Coefficient FH</button><button class="${c.mode === 'tarif' ? 'on' : ''}" data-act="i:modeCalc" data-v="tarif">Tarif Schaeffer</button></div>
   ${c.mode === 'fh' ? `<label class="f">Coefficient FH (m) : V = G × FH<input type="number" step="0.1" inputmode="decimal" data-ichamp="calcul.fh" value="${c.fh ?? ''}"></label>`
     : `<div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Tarif<select data-ichg="tarif">${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${c.tarif === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="f">Numéro de tarif<input type="number" step="1" inputmode="numeric" data-ichamp="calcul.num" value="${c.num ?? ''}"></label></div>`}
   <p class="small muted">${c.mode === 'fh' ? 'FH = coefficient de forme × hauteur : 11 convient à beaucoup de futaies feuillues, à ajuster selon la hauteur des arbres.' : 'Tarifs à une entrée (diamètre seul), volume bois fort tige. Vérifie 2 ou 3 tiges avec ton barème avant de te fier aux totaux.'}</p>
@@ -1481,38 +1552,34 @@ function panelParamInv(el) {
     ${essReg.map(e => { const pe = c.parEss[e] || {}; return `<div class="pe"><span><b>${esc(e)}</b> <span class="muted small">${esc(INV.nomEss(e, inv.essPerso))}</span></span>${c.mode === 'fh'
       ? `<input type="number" step="0.1" inputmode="decimal" data-ipe="${esc(e)}" data-k="fh" value="${pe.fh ?? ''}" placeholder="FH ${c.fh ?? ''}" aria-label="FH ${esc(e)}"><span></span>`
       : `<select data-ipe="${esc(e)}" data-k="tarif" aria-label="Tarif ${esc(e)}"><option value="">Général</option>${Object.entries(INV.TARIFS).map(([k, l]) => `<option value="${k}" ${pe.tarif === k ? 'selected' : ''}>${l.replace('Schaeffer ', 'Sch. ')}</option>`).join('')}</select><input type="number" step="1" inputmode="numeric" data-ipe="${esc(e)}" data-k="num" value="${pe.num ?? ''}" placeholder="n° ${c.num ?? ''}" aria-label="Numéro ${esc(e)}">`}</div>`; }).join('')}
-  </details></div>
-
-  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Saisie</h3>
-  <div class="fields">
+  </details></div>`,
+    saisie: () => `  <div class="card">  <div class="fields">
     <label class="f">Plus petit diamètre<input type="number" step="5" min="5" inputmode="numeric" data-ichamp="dMin" value="${inv.dMin}"></label>
     <label class="f">Plus gros diamètre<input type="number" step="5" min="10" inputmode="numeric" data-ichamp="dMax" value="${inv.dMax}"></label>
     <label class="f" style="grid-column:span 2">Statut par défaut<select data-ichg="statutDefaut">${INV.STATUTS.map(([k, l]) => `<option value="${k}" ${inv.statutDefaut === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
   <label class="check"><input type="checkbox" data-ichg="gps" ${inv.gps ? 'checked' : ''}> Enregistrer la position GPS de chaque tige</label>
-  </div>
-
-  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Essences de la grille</h3>
-  <p class="small muted" style="margin-top:0">Touchez pour ajouter ou retirer. La grille suit l'ordre d'ajout.</p>
+  </div>`,
+    essences: () => `  <div class="card">  <p class="small muted" style="margin-top:0">Touchez pour ajouter ou retirer. La grille suit l'ordre d'ajout.</p>
   <div class="esschips">${ordre.map(e => `<button class="${inv.essences.includes(e.c) ? 'on' : ''}" data-act="i:essToggle" data-v="${esc(e.c)}" title="${esc(e.nom)}">${esc(e.c)}</button>`).join('')}</div>
   <div class="fields" style="margin-top:10px">
     <label class="f">Nouveau code<input type="text" id="epCode" maxlength="4" placeholder="ex. COR" autocomplete="off"></label>
     <label class="f">Nom<input type="text" id="epNom" placeholder="ex. Cormier"></label>
     <label class="f">Groupe (fiche)<select id="epGrp">${CP.ESS.map(e => `<option value="${e}" ${e === 'AF' ? 'selected' : ''}>${CP.ESS_NOM[e]}</option>`).join('')}</select></label>
     <label class="f">&nbsp;<button class="btn" data-act="i:essPerso">Ajouter</button></label>
-  </div></div>
-
-  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Exports et partage</h3><div class="list">
+  </div></div>`,
+    exports: () => `  <div class="card"><div class="list">
     <button class="btn paint" data-act="i:action" data-v="xlsx">Exporter en Excel</button><button class="btn" data-act="i:action" data-v="csv">Exporter les tiges en CSV</button>
-    <button class="btn" data-act="i:action" data-v="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-act="i:action" data-v="supprimer">Supprimer l'inventaire</button></div></div>`;
-}
-function menuInventaire() {
-  const inv = S.inv;
-  const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Inventaire ${esc(titreInv(inv).toLowerCase())}</h3><div class="list">
-  <button class="btn paint" data-m="xlsx">Exporter en Excel</button><button class="btn" data-m="csv">Exporter les tiges en CSV</button><button class="btn pri" data-m="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-m="supprimer">Supprimer l'inventaire</button><button class="btn" data-m="">Fermer</button></div></div>`;
-  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (b?.dataset.m) actionInv(b.dataset.m); });
-  $('#layer').appendChild(m);
+    <button class="btn" data-act="i:action" data-v="envoyer">Envoyer (autre appareil, collègue)</button><button class="btn danger" data-act="i:action" data-v="supprimer">Supprimer l'inventaire</button></div></div>`
+  };
+  if (S.invParam && sections[S.invParam]) { el.innerHTML = sections[S.invParam](); return; }
+  const lignes = [
+    ['entete', 'En-tête de la parcelle', [inv.foret, inv.parcelle && 'parcelle ' + inv.parcelle, inv.surface ? fmt(inv.surface, 2) + ' ha' : '', inv.peuplement].filter(Boolean).join(' · ') || 'à remplir'],
+    ['volume', 'Calcul du volume', INV.libelleReglage(c).replace(' (V = G × FH)', '')],
+    ['saisie', 'Saisie', `diamètres ${inv.dMin} à ${inv.dMax} cm · GPS ${inv.gps ? 'activé' : 'coupé'}`],
+    ['essences', 'Essences de la grille', inv.essences.length + ' essences'],
+    ['exports', 'Exports et partage', 'Excel, CSV, envoyer, supprimer']];
+  el.innerHTML = `<div class="list">${lignes.map(([k, t, d]) => `<button class="item big1" data-act="i:param" data-v="${k}"><span class="t"><b>${t}</b><span class="muted small">${esc(d)}</span></span><span class="muted" style="font-size:22px">›</span></button>`).join('')}</div>`;
 }
 async function actionInv(a) {
   const inv = S.inv;
@@ -1556,7 +1623,10 @@ async function invClic(a, b) {
   if (!inv) return;
   const Z = S.invSaisie;
   if (a === 'onglet') allerOnglet(b.dataset.v);
-  else if (a === 'menu') menuInventaire();
+  else if (a === 'fond') { S.invFond = b.dataset.v; panelInv(); }
+  else if (a === 'centrer') carteInv?._centrer?.();
+  else if (a === 'param') { S.invParam = b.dataset.v; panelInv(); window.scrollTo(0, 0); }
+  else if (a === 'paramDirect') { allerOnglet('param'); S.invParam = b.dataset.v; panelInv(); }
   else if (a === 'action') actionInv(b.dataset.v);
   else if (a === 'ess') choisirEss(b.dataset.v);
   else if (a === 'essAutre') choisirAutreEssence();
@@ -1603,7 +1673,7 @@ function invInput(t) {
     if (k.startsWith('calcul.')) inv.calcul[k.slice(7)] = v ?? (k === 'calcul.fh' ? 11 : 10); else inv[k] = v;
     if (inv.dMax < inv.dMin) inv.dMax = inv.dMin;
     sauver('inventaires', inv);
-    if (k === 'parcelle' || k === 'foret') barre(titreInv(inv), inv.foret, true, `<button data-act="i:menu" aria-label="Actions">&#8942;</button>`);
+    if (k === 'parcelle' || k === 'foret') majBarreInv();
   }
   if (t.dataset.ipe) {
     const e = t.dataset.ipe, k = t.dataset.k, pe = (inv.calcul.parEss[e] ||= {});
