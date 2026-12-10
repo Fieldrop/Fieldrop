@@ -20,4 +20,4 @@ Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les ide
 
 Les inventaires vont dans la collection Firestore `users/{uid}/inventaires`. Si les règles de sécurité listent les collections une par une, il faut y ajouter `inventaires` (sinon l'appli l'indique sur l'accueil ; fiches et cloisos continuent de se synchroniser).
 
-Version 1.6.0
+Version 1.6.1

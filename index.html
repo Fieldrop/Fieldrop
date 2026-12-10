@@ -197,6 +197,7 @@ input.rin{min-height:50px;font-size:17px}
 .lastbar.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:10px}
 .act{min-height:66px;border-radius:16px;border:0;font-size:24px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .act small{font-size:11.5px;font-weight:600}
+.act.a-seul{flex:1;flex-direction:row;gap:10px;font-size:26px}.act.a-seul small{font-size:17px;font-weight:800}
 .act.a-del{background:var(--soft);color:var(--danger)}.act.a-fin{background:var(--forestbg);color:#fff}.act.a-ok{background:var(--paint);color:#1a0d05;font-size:30px}
 .key.sel{border-color:var(--paint);border-bottom-color:var(--paint)}
 .prow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -225,14 +226,14 @@ td.z{color:var(--mute)}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.6.0"></script>
-<script src="modele.js?v=1.6.0"></script>
-<script src="core.js?v=1.6.0"></script>
-<script src="inventaire.js?v=1.6.0"></script>
-<script src="config.js?v=1.6.0"></script>
+<script src="lib/jszip.js?v=1.6.1"></script>
+<script src="modele.js?v=1.6.1"></script>
+<script src="core.js?v=1.6.1"></script>
+<script src="inventaire.js?v=1.6.1"></script>
+<script src="config.js?v=1.6.1"></script>
 <script>
 {
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -1232,8 +1233,7 @@ async function creerInventaire(fiche) {
   const inv = INV.nouvelInventaire(fiche);
   if (!fiche) { const last = S.inventaires.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) { inv.foret = last.foret; inv.essences = last.essences.slice(); inv.essPerso = JSON.parse(JSON.stringify(last.essPerso)); inv.calcul = JSON.parse(JSON.stringify(last.calcul)); } }
   S.inventaires.push(inv); await DB.put('inventaires', nettoyer(inv)); Sync.plusTard();
-  ouvrirInventaire(inv.id, fiche ? 'menu' : 'param');
-  if (!fiche) { S.invParam = 'entete'; panelInv(); }
+  ouvrirInventaire(inv.id, 'param'); S.invParam = 'entete'; S.invParamDepuis = 'menu'; panelInv(); // on commence par l'en-tête, « Valider » mène à l'accueil
   if (!fiche) setTimeout(() => document.querySelector('[data-ichamp="parcelle"]')?.focus(), 50);
 }
 function ouvrirInventaire(id, onglet = 'menu') {
@@ -1269,7 +1269,7 @@ function retourInv() {
   if (k === 'saisie' && Z.etape === 'recap') { if (Z.editId) { allerOnglet(Z.depuis); return true; } Z.etape = 'diam'; panelInv(); return true; }
   if (k === 'saisie' && Z.etape !== 'ess') { Z.etape = Z.retourRecap ? 'recap' : 'ess'; Z.retourRecap = false; panelInv(); return true; }
   if (k === 'synthese' && S.invSynth.vue) { S.invSynth.vue = null; panelInv(); window.scrollTo(0, 0); return true; }
-  if (k === 'param' && S.invParam) { S.invParam = null; panelInv(); window.scrollTo(0, 0); return true; }
+  if (k === 'param' && S.invParam) { if (S.invParamDepuis !== 'liste') { allerOnglet(S.invParamDepuis || 'menu'); return true; } S.invParam = null; panelInv(); window.scrollTo(0, 0); return true; }
   if (k === 'carte') { allerOnglet('synthese'); return true; }
   if (k !== 'menu') { allerOnglet('menu'); return true; }
   return false;
@@ -1339,8 +1339,11 @@ function recapHTML() {
 function majBarreActions() {
   let bar = $('#lastbar');
   const actif = S.vue === 'inventaire' && S.invOnglet === 'saisie' && S.invSaisie.etape === 'recap';
-  if (!actif) { bar?.remove(); return; }
-  if (!bar) { bar = document.createElement('div'); bar.id = 'lastbar'; bar.className = 'lastbar acts'; document.body.appendChild(bar); }
+  const param = S.vue === 'inventaire' && S.invOnglet === 'param' && S.invParam && S.invParam !== 'exports';
+  if (!actif && !param) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'lastbar'; document.body.appendChild(bar); }
+  bar.className = 'lastbar' + (actif ? ' acts' : '');
+  if (param) { bar.innerHTML = `<button class="act a-ok a-seul" data-act="i:pvalider">✓<small>Valider${S.invParamDepuis === 'synthese' ? ' et revenir aux synthèses' : ''}</small></button>`; return; }
   bar.innerHTML = `<button class="act a-del" data-act="i:bsuppr" aria-label="${S.invSaisie.editId ? 'Supprimer la tige' : 'Abandonner cette tige'}">🗑<small>${S.invSaisie.editId ? 'Supprimer' : 'Abandonner'}</small></button><button class="act a-fin" data-act="i:bfin">FIN<small>valider et voir les synthèses</small></button><button class="act a-ok" data-act="i:bok">✓<small>Valider</small></button>`;
 }
 function validerBrouillon() {
@@ -1625,8 +1628,13 @@ async function invClic(a, b) {
   if (a === 'onglet') allerOnglet(b.dataset.v);
   else if (a === 'fond') { S.invFond = b.dataset.v; panelInv(); }
   else if (a === 'centrer') carteInv?._centrer?.();
-  else if (a === 'param') { S.invParam = b.dataset.v; panelInv(); window.scrollTo(0, 0); }
-  else if (a === 'paramDirect') { allerOnglet('param'); S.invParam = b.dataset.v; panelInv(); }
+  else if (a === 'param') { S.invParam = b.dataset.v; S.invParamDepuis = 'liste'; panelInv(); window.scrollTo(0, 0); }
+  else if (a === 'paramDirect') { allerOnglet('param'); S.invParam = b.dataset.v; S.invParamDepuis = 'synthese'; panelInv(); }
+  else if (a === 'pvalider') { // enregistre tout de suite et revient à l'accueil de la parcelle (ou aux synthèses)
+    document.activeElement?.blur?.(); await viderSauvegardes();
+    const vers = S.invParamDepuis === 'synthese' ? 'synthese' : 'menu', ent = S.invParam === 'entete';
+    allerOnglet(vers); toast(ent ? 'Parcelle enregistrée' : 'Réglages enregistrés');
+  }
   else if (a === 'action') actionInv(b.dataset.v);
   else if (a === 'ess') choisirEss(b.dataset.v);
   else if (a === 'essAutre') choisirAutreEssence();
