@@ -66,7 +66,7 @@
      Une donnée déjà correcte ressort identique ; les champs inconnus sont gardés. Renvoie null si inutilisable. */
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const txt = v => typeof v === 'string' ? v : (typeof v === 'number' && isFinite(v)) || typeof v === 'boolean' ? String(v) : '';
-  const nb = v => typeof v === 'number' ? (isFinite(v) ? v : null) : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null;
+  const nb = v => { if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v !== 'string' || !v.trim()) return null; const n = Number(v.trim().replace(',', '.')); return isFinite(n) ? n : null; };
   const ident = v => typeof v === 'string' && v && v.length <= 200 ? v : typeof v === 'number' && isFinite(v) ? String(v) : null;
   const tps = v => nb(v) ?? 0;
   const objet = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -98,8 +98,8 @@
     if (inv.essences !== undefined) inv.essences = liste(inv.essences).filter(c => typeof c === 'string' && c && c.length <= 12);
     if (inv.essPerso !== undefined) inv.essPerso = liste(inv.essPerso).filter(e => objet(e) && typeof e.c === 'string' && e.c && e.c.length <= 12)
       .map(e => ({ ...e, nom: txt(e.nom) || e.c, grp: ['CHE', 'HET', 'AF', 'AR'].includes(e.grp) ? e.grp : 'AF' }));
-    // diamètres bornés : une grille de 5 à 500 cm (une valeur énorme bloquerait l'écran de saisie)
-    ['dMin', 'dMax'].forEach(k => { if (inv[k] !== undefined) { const v = nb(inv[k]); inv[k] = v >= 5 && v <= 500 ? arrondiClasse(v) : (k === 'dMin' ? 10 : 100); } });
+    // diamètres bornés de 5 à 2000 cm (une valeur énorme bloquerait l'écran de saisie) ; une valeur normale n'est jamais changée
+    ['dMin', 'dMax'].forEach(k => { if (inv[k] !== undefined) { const v = nb(inv[k]); inv[k] = v === null ? (k === 'dMin' ? 10 : 100) : arrondiClasse(Math.min(2000, Math.max(5, v))); } });
     if (typeof inv.dMin === 'number' && typeof inv.dMax === 'number' && inv.dMax < inv.dMin) inv.dMax = inv.dMin;
     if (inv.statutDefaut !== undefined && !own(STATUT_NOM, inv.statutDefaut)) inv.statutDefaut = '';
     if (inv.gps !== undefined) inv.gps = !!inv.gps;

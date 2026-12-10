@@ -14,7 +14,7 @@ Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les ide
 
 ## Tests
 
-`node tests/inventaire.test.js` (logique du module Inventaire) et `node tests/securite.test.js` (données reçues, imports), sans navigateur.
+`node tests/inventaire.test.js` (logique du module Inventaire), `node tests/securite.test.js` (données reçues, imports) et `node tests/donnees.test.js` (données saisies avec les versions 1.1.0, 1.4.0 et 1.6.1 : une mise à jour ne perd ni ne modifie rien), sans navigateur.
 
 ## Sécurité
 
@@ -22,8 +22,14 @@ Anciennement « Centre Pro » (https://lekiwish1.github.io/Centre-Pro/). Les ide
 - Toute donnée venue d'ailleurs (fichier reçu d'un collègue, sauvegarde, synchro) est remise au bon type avant affichage (`CP.assainirFiche`, `CP.assainirCloiso`, `INV.assainirInventaire`).
 - La restriction aux adresses @onf.fr faite dans l'appli ne protège rien à elle seule : ce sont les règles Firestore qui protègent les données. Règles de référence : [`firestore.rules`](firestore.rules), à coller dans la console Firebase (Firestore Database > Règles).
 
+## Données et mises à jour
+
+- Une mise à jour ne réécrit jamais les données : la base locale ne fait que gagner des tables (jamais de suppression), les anciennes fiches reçoivent seulement les champs ajoutés depuis.
+- À la première ouverture d'une nouvelle version, une copie de secours de tout ce qui est sur l'appareil est faite automatiquement (accueil > Sauvegarde fichier > « Exporter la copie de secours »). Les deux dernières sont gardées.
+- Synchro : une fiche modifiée sur deux appareils est fusionnée (aucune placette perdue), même quand la copie locale est la plus récente.
+
 ## Synchro des inventaires
 
 Les inventaires vont dans la collection Firestore `users/{uid}/inventaires`. Si les règles de sécurité listent les collections une par une, il faut y ajouter `inventaires` (sinon l'appli l'indique sur l'accueil ; fiches et cloisos continuent de se synchroniser).
 
-Version 1.6.2
+Version 1.6.3

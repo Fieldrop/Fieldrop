@@ -28,7 +28,7 @@
      Les champs connus sont remis au bon type (texte, nombre, date) avant tout affichage : une fiche piégée
      ne peut ni casser l'appli ni injecter du HTML. Une donnée déjà correcte ressort identique ; les champs inconnus sont gardés. */
   const txt = v => typeof v === 'string' ? v : (typeof v === 'number' && isFinite(v)) || typeof v === 'boolean' ? String(v) : '';
-  const nb = v => typeof v === 'number' ? (isFinite(v) ? v : null) : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null;
+  const nb = v => { if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v !== 'string' || !v.trim()) return null; const n = Number(v.trim().replace(',', '.')); return isFinite(n) ? n : null; };
   const ident = v => typeof v === 'string' && v && v.length <= 200 ? v : typeof v === 'number' && isFinite(v) ? String(v) : null;
   const dateISO = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   const tps = v => nb(v) ?? 0;
@@ -43,13 +43,13 @@
     f.date = dateISO(f.date); f.surface = nb(f.surface);
     f.placettes = tableau(f.placettes).filter(objet).map((p, i) => {
       const g = {}; ESS.forEach(e => { const a = tableau(p.g && p.g[e]); g[e] = [0, 1, 2].map(k => nb(a[k])); });
-      p.g = g; p.taillis = nb(p.taillis); p.id = ident(p.id) || nid('pl'); p.n = Number.isInteger(p.n) ? p.n : i + 1;
+      p.g = g; p.taillis = nb(p.taillis); if (p.id !== undefined) p.id = ident(p.id) || nid('pl'); p.n = Number.isInteger(p.n) ? p.n : i + 1;
       if (p.auteur !== undefined) p.auteur = txt(p.auteur);
       if (p.modifie !== undefined) p.modifie = tps(p.modifie);
       return p;
     });
     if (!f.placettes.length) f.placettes = [placetteVide(1)];
-    f.placettesSupprimees = tableau(f.placettesSupprimees).map(ident).filter(Boolean);
+    if (f.placettesSupprimees !== undefined) f.placettesSupprimees = tableau(f.placettesSupprimees).map(ident).filter(Boolean);
     const pr = {}; ESS.forEach(e => { const a = tableau(f.prelev && f.prelev[e]); pr[e] = [0, 1, 2].map(k => nb(a[k])); });
     f.prelev = pr; f.prelevTaillis = nb(f.prelevTaillis);
     if (f.cree !== undefined) f.cree = tps(f.cree);

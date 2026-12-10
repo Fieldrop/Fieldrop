@@ -2,7 +2,7 @@
    La page (index.html) est demandée au réseau en premier : une nouvelle version arrive dès qu'il y a du réseau.
    Quand une nouvelle version s'installe, la page ouverte se recharge seule (ou affiche « Recharger » si une saisie est en cours).
    Les autres fichiers portent le numéro de version (?v=…) : ils sont gardés en cache et remplacés à chaque version. */
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 const CACHE = 'fieldrop-' + VERSION;
 const v = f => f + '?v=' + VERSION;
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png',
