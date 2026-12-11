@@ -2549,7 +2549,7 @@ async function charger() {
   S.inventaires = ((await DB.all('inventaires')) || []).filter(x => !x.supprime);
   for (const i of S.inventaires) if (INV.migrerInventaire(i)) await DB.put('inventaires', nettoyer(i));
   if (S.inv) { const k = S.inventaires.findIndex(i => i.id === S.inv.id); if (k >= 0) S.inventaires[k] = S.inv; } // l'inventaire ouvert reste le même objet
-  S.lots = ((await DB.all('lots')) || []).filter(x => !x.supprime);
+  S.lots = ((await DB.all('lots')) || []).filter(x => !x.supprime); S.lots.forEach(LOT.migrerProjet); // champs manquants complétés en mémoire seulement
   if (S.lot) { const k = S.lots.findIndex(x => x.id === S.lot.id); if (k >= 0) S.lots[k] = S.lot; } // le projet ouvert reste le même objet (modification peut-être pas encore écrite)
 }
 (async () => {
