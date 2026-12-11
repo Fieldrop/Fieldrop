@@ -1,7 +1,7 @@
 /* Fieldrop (ex-Centre Pro) — interface, stockage local, synchro, partage.
    Sorti de index.html en 1.6.2 : la politique de sécurité (CSP) interdit le JavaScript écrit dans la page. */
 {
-const VERSION = '1.6.3';
+const VERSION = '1.7.0';
 // Ancienne adresse (avant le passage à Fieldrop) : on invite à synchroniser puis à ouvrir la nouvelle
 const ANCIENNE_ADRESSE = location.hostname === 'lekiwish1.github.io';
 const NOUVELLE_ADRESSE = 'https://fieldrop.github.io/Fieldrop/';
@@ -18,12 +18,16 @@ const { ESS, ESS_NOM, CL } = CP;
 
 /* ---------- Stockage local (IndexedDB, repli en mémoire) ---------- */
 const DB = (() => {
-  let db = null; const mem = { fiches: new Map(), cloisos: new Map(), inventaires: new Map(), fichiers: new Map(), meta: new Map() };
+  let db = null; const mem = { fiches: new Map(), cloisos: new Map(), inventaires: new Map(), lots: new Map(), fichiers: new Map(), meta: new Map() };
   const open = () => new Promise(res => {
     try {
-      const r = indexedDB.open('centre-pro', 3); // nom technique gardé (ancien nom de l'appli) : ne pas changer, sinon les données locales sont perdues
-      r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'inventaires', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
-      r.onsuccess = () => { db = r.result; res(true); };
+      // nom technique gardé (ancien nom de l'appli) : ne pas changer, sinon les données locales sont perdues.
+      // Version 4 (1.7.0) : ajout de la table « lots » ; une mise à jour ne fait qu'ajouter des tables, jamais en supprimer
+      const r = indexedDB.open('centre-pro', 4);
+      r.onupgradeneeded = () => { const d = r.result; ['fiches', 'cloisos', 'inventaires', 'lots', 'fichiers', 'meta'].forEach(n => d.objectStoreNames.contains(n) || d.createObjectStore(n, { keyPath: 'id' })); };
+      r.onsuccess = () => { db = r.result; db.onversionchange = async () => { try { await viderSauvegardes(); } catch (e) {} db.close(); location.reload(); }; res(true); }; // une version plus récente ouverte ailleurs : on lui laisse la place
+      // un autre onglet encore sur l'ancienne version bloque l'ajout de la table : on le dit (rien n'est perdu, l'ouverture reprend dès qu'il est fermé)
+      r.onblocked = () => { const a = document.getElementById('app'); if (a) a.innerHTML = '<div class="card"><b>Mise à jour en attente</b><p class="small muted">Fieldrop est encore ouvert dans un autre onglet ou une autre fenêtre avec l\'ancienne version. Ferme-le : cette page continuera toute seule. Aucune donnée n\'est perdue.</p></div>'; };
       r.onerror = () => res(false);
     } catch (e) { res(false); }
   });
@@ -44,7 +48,8 @@ const DB = (() => {
 /* ---------- État ---------- */
 const S = { profil: '', vue: 'accueil', fiches: [], cloisos: [], fiche: null, onglet: 'placettes', pIdx: 0, mode: '+1', projet: null, recherche: '',
   inventaires: [], inv: null, invOnglet: 'saisie', invSaisie: { etape: 'ess', b: null, editId: null, depuis: 'saisie', retourRecap: false }, invDest: '', invUG: '', invDerniere: null, invTout: false,
-  invSynth: { vue: null, filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null } };
+  invSynth: { vue: null, filtre: 'tous', ug: '', unite: 'n', parHa: false, tri: null },
+  lots: [], lot: null, lotEcran: 'menu', lotParamDepuis: 'menu' };
 const saveTimers = {}, enAttente = {};
 function sauver(store, obj) {
   obj.modifie = Date.now();
@@ -136,6 +141,7 @@ function vueAccueil() {
     <button class="tile" data-act="go" data-v="fiches"><b>Fiches relascopiques</b><span class="muted small">Tour relascopique, moyennes, martelage, export Excel</span><div class="n">${S.fiches.length}</div>${icoFiche}</button>
     <button class="tile" data-act="go" data-v="cloisos"><b>Cloisos</b><span class="muted small">Couche Relevé → cloisos redressés sur le plan</span><div class="n">${S.cloisos.length}</div>${icoCloiso}</button>
     <button class="tile" data-act="go" data-v="inventaires"><b>Inventaire en plein</b><span class="muted small">Tige par tige : essence, diamètre, volume, synthèses, export Excel</span><div class="n">${S.inventaires.length}</div>${icoInv}</button>
+    <button class="tile" data-act="go" data-v="lotsListe"><b>Lots et affouage</b><span class="muted small">Découper une parcelle en lots de même volume, attribuer, exporter le plan</span><div class="n">${S.lots.length}</div>${icoLots}</button>
   </div>
   <h3>Ton nom</h3>
   <div class="card"><p class="small muted" style="margin-top:0">Affiché sur les placettes que tu fais, pour savoir qui a fait quoi quand vous fusionnez vos fiches.</p>
@@ -487,29 +493,8 @@ function lgnHTML(l) {
 function majStatsProjet() { const el = $('#pstats'); if (el) el.innerHTML = statsHTML(statsProjet(S.projet)); }
 
 async function chargerPlan(p) {
-  try {
-    const rec = await DB.get('fichiers', p.plan.fichierId);
-    if (!rec) { toast('Plan introuvable sur cet appareil'); return; }
-    if (p.plan.type === 'pdf') {
-      const lib = await chargerPdfjs();
-      const doc = await lib.getDocument({ data: new Uint8Array(await rec.blob.arrayBuffer()), isEvalSupported: false }).promise;
-      p.plan.nbPages = doc.numPages; if (!p.plan.page || p.plan.page > doc.numPages) p.plan.page = 1;
-      const page = await doc.getPage(p.plan.page);
-      const v1 = page.getViewport({ scale: 1 });
-      planK = Math.min(3, 2400 / Math.max(v1.width, v1.height));
-      const vp = page.getViewport({ scale: planK });
-      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      planImg = c; planDims = { w: v1.width, h: v1.height, rot: page.rotate || 0 };
-    } else {
-      const bmp = await createImageBitmap(rec.blob);
-      planK = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
-      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * planK); c.height = Math.round(bmp.height * planK);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      planImg = c; planDims = { w: bmp.width, h: bmp.height, rot: 0 };
-    }
-  } catch (e) { toast('Lecture du plan impossible : ' + e.message); planImg = null; planDims = null; }
+  try { const r = await rendrePlan(p.plan); planImg = r.img; planDims = r.dims; planK = r.k; }
+  catch (e) { toast('Lecture du plan impossible : ' + e.message); planImg = null; planDims = null; }
 }
 function boiteMonde(p) {
   const all = p.lignes.flatMap(l => l.pts);
@@ -975,6 +960,7 @@ const GPS = {
   courant() { const p = this.pos; return p && Date.now() - p.t < 120000 ? [+p.lat.toFixed(6), +p.lon.toFixed(6), Math.round(p.acc)] : undefined; }
 };
 function majGps() {
+  if (S.vue === 'lot' && LC.gps && LC.cv) lcDessiner();
   const el = $('#gpsEtat'); if (!el) return;
   const c = S.inv?.gps ? GPS.courant() : null;
   el.className = 'gps' + (c ? ' ok' : ''); el.textContent = !S.inv?.gps ? 'GPS coupé' : c ? 'GPS ±' + c[2] + ' m' : (GPS.err || 'GPS…');
@@ -1481,11 +1467,765 @@ function invChange(t) {
   sauver('inventaires', inv);
 }
 
+/* ================= LOTS ET AFFOUAGE ================= */
+const icoLots = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M26 120 L48 20 L120 14 L120 120Z" fill="var(--soft)"/><path d="M48 20 L42 120" stroke="var(--paint)" stroke-width="5"/><path d="M72 18 L70 120" stroke="var(--paint)" stroke-width="5"/><path d="M96 16 L96 120" stroke="var(--paint)" stroke-width="5"/><circle cx="58" cy="70" r="6" fill="var(--forest)"/><circle cx="84" cy="52" r="6" fill="var(--forest)"/><circle cx="108" cy="88" r="6" fill="var(--forest)"/></svg>`;
+const titreLot = p => (p.parcelle ? 'Parcelle ' + p.parcelle : 'Lots');
+const ECRANS_LOT = { menu: '', plan: 'Plan et contour', decoupe: 'Découper', lots: 'Lots et attributaires', mesure: 'Mesurer une forme', param: 'Paramètres', export: 'Exporter' };
+const LC = { cv: null, ro: null, V: { z: 1, x: 0, y: 0 }, img: null, dims: null, k: 1, ctx: null, res: null, dens: null, densCv: null, outil: 'vue', but: null, trace: null, forme: null, mesure: null, drag: null, pts2: [], snap: null, gps: false, voirDens: false, voirTiges: true, Tl: null, geste: false };
+const invDuLot = p => p && p.vol.mode === 'inv' ? S.inventaires.find(i => i.id === p.vol.invId) || null : null;
+const vol = v => fmt(v, v >= 100 ? 0 : 1);
+const surfHa = m2 => fmt(m2 / 10000, m2 >= 100000 ? 1 : 2);
+
+function vueLots() {
+  barre('Lots et affouage', S.lots.length + ' parcelle' + (S.lots.length > 1 ? 's' : ''), true);
+  const ls = S.lots.slice().sort((a, b) => (a.foret || '').localeCompare(b.foret || '', 'fr') || String(a.parcelle).localeCompare(String(b.parcelle), 'fr', { numeric: true }));
+  let html = '';
+  if (!ls.length) html += `<div class="empty"><svg viewBox="0 0 120 80"><path d="M10 70 L30 10 L110 10 L110 70Z" fill="none" stroke="var(--line)" stroke-width="4"/><g stroke="var(--paint)" stroke-width="4"><path d="M50 10 L45 70"/><path d="M78 10 L76 70"/></g></svg>Aucune répartition.<br>Touchez <b>+</b> pour découper une parcelle en lots (affouage, ventes) à partir d'un inventaire ou d'un volume total.</div>`;
+  let grp = null; html += '<div class="list">';
+  ls.forEach(p => {
+    const g = (p.foret || 'Sans forêt').trim(); if (g !== grp) { grp = g; html += `<div class="grp">${esc(g)}</div>`; }
+    const n = (p.contour ? (p.dec.coupes || []).length + 1 : 0) + p.zones.filter(z => z.type === 'lot').length;
+    html += `<button class="item" data-act="l:ouvrir" data-id="${esc(p.id)}"><span class="t"><b>${esc(titreLot(p))}</b><span class="pill">${n} lot${n > 1 ? 's' : ''}</span><span class="pill">${p.plan ? 'plan ✓' : 'sans plan'}</span><span class="pill">${esc({ inv: 'inventaire', total: 'volume total', ha: 'volume/ha' }[p.vol.mode])}</span></span><span class="muted small">${esc(new Date(p.modifie).toLocaleDateString('fr-FR'))}</span></button>`;
+  });
+  html += '</div><button class="fab" data-act="l:nouveau" aria-label="Nouvelle répartition">+</button>';
+  $('#app').innerHTML = html;
+}
+function nouveauLotDialogue() {
+  const is = S.inventaires.slice().sort(CP.comparerFiches);
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">Nouvelle répartition</h3>
+  <p class="small muted">À partir d'un inventaire en plein : le volume vient des tiges (celles qui ont une position GPS montrent où est le bois). Sans inventaire, tu saisiras un volume total ou un volume à l'hectare.</p>
+  <div class="list"><button class="btn pri" data-m="">Sans inventaire</button>${is.map(i => { const g = i.tiges.filter(t => t.g).length; return `<button class="btn choix" data-m="${esc(i.id)}"><span class="t">${esc(i.foret || '')} · ${esc(titreInv(i))}</span><span class="muted small d">${fmt(i.tiges.length, 0)} tiges · ${fmt(g, 0)} GPS</span></button>`; }).join('')}
+  <button class="btn" data-m="x">Annuler</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (!b || b.dataset.m === 'x') return;
+    const inv = S.inventaires.find(i => i.id === b.dataset.m) || null;
+    const last = S.lots.slice().sort((x, y) => y.modifie - x.modifie)[0];
+    const p = LOT.nouveauProjet({ invId: inv?.id, foret: inv?.foret || last?.foret || '', parcelle: inv?.parcelle || '', filtre: inv && inv.tiges.some(t => t.s === 'C') ? 'C' : 'tous' });
+    S.lots.push(p); await DB.put('lots', nettoyer(p)); Sync.plusTard();
+    ouvrirLot(p.id, 'param'); S.lotParamDepuis = 'nouveau';
+  });
+  $('#layer').appendChild(m);
+}
+async function ouvrirLot(id, ecran = 'menu') {
+  const p = S.lots.find(x => x.id === id); if (!p) return;
+  LOT.migrerProjet(p);
+  S.lot = p; S.lotEcran = ecran; S.lotParamDepuis = 'menu';
+  Object.assign(LC, { img: null, dims: null, k: 1, res: null, dens: null, densCv: null, outil: 'vue', but: null, trace: null, forme: null, mesure: null, drag: null, pts2: [], snap: null, Tl: null });
+  S.vue = 'lot'; window.scrollTo(0, 0); lotCalc(false); panelLot();
+  if (p.plan) { await chargerPlanLot(p); if (S.lot === p && LC.cv) { lcAjuster(); } }
+}
+function lotCalc(recouper) {
+  const p = S.lot; if (!p) return;
+  LC.Tl = null; LC.dens = null; LC.densCv = null;
+  LC.ctx = LOT.preparer(p, invDuLot(p));
+  if (p.contour && (recouper || !p.dec.o || !(p.dec.coupes || []).length && p.dec.n > 1)) { LOT.couper(p, LC.ctx); }
+  if (LOT.assurerLots(p, (p.dec.coupes || []).length + 1)) sauver('lots', p);
+  LC.res = LOT.repartir(p, LC.ctx);
+  if (LC.forme) LC.mesure = LOT.mesurer(p, LC.ctx, LC.forme);
+}
+function densiteLot() { if (!LC.dens && LC.ctx) LC.dens = LOT.densite(S.lot, LC.ctx); return LC.dens; }
+function panelLot() {
+  const p = S.lot; if (!p) return;
+  const k = S.lotEcran;
+  barre(titreLot(p), k === 'menu' ? p.foret : ECRANS_LOT[k], true);
+  const el = $('#app'); LC.cv = null; LC.ro?.disconnect();
+  ({ menu: ecranMenuLot, plan: ecranPlanLot, decoupe: ecranDecoupe, lots: ecranLots, mesure: ecranMesure, param: ecranParamLot, export: ecranExportLot })[k](el);
+  if ($('#lcv')) lcInit();
+}
+function allerLot(k) { S.lotEcran = k; LC.outil = 'vue'; LC.but = null; LC.trace = null; LC.pts2 = []; if (k !== 'mesure') { LC.forme = null; LC.mesure = null; } panelLot(); window.scrollTo(0, 0); }
+function retourLot() { if (S.lotEcran !== 'menu') { allerLot('menu'); return true; } return false; }
+
+/* ---------- Accueil du projet ---------- */
+function ecranMenuLot(el) {
+  const p = S.lot, r = LC.res, inv = invDuLot(p);
+  const ico = {
+    plan: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10l12-4 12 4 12-4v32l-12 4-12-4-12 4z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M18 6v32M30 10v32" stroke="currentColor" stroke-width="3"/></svg>',
+    decoupe: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M17 8v32M29 8v32" stroke="currentColor" stroke-width="3.5" stroke-dasharray="4 3"/></svg>',
+    lots: '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><rect x="5" y="8" width="9" height="9" rx="2"/><rect x="5" y="20" width="9" height="9" rx="2"/><rect x="5" y="32" width="9" height="9" rx="2"/></g><g stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 12h22M20 24h22M20 36h22"/></g></svg>',
+    mesure: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 34c-2-10 6-24 18-24 9 0 13 8 9 15s-14 4-17 11c-2 4-8 4-10-2z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M34 40l8-8" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>'
+  };
+  const nL = r ? r.lots.length : 0;
+  const tuiles = [
+    ['plan', 'Plan', p.contour ? (p.plan ? 'Plan calé, contour ' + surfHa(LOT.aireContour(p.contour)) + ' ha' : 'Contour ' + surfHa(LOT.aireContour(p.contour)) + ' ha, sans plan') : 'Plan PDF, contour de la parcelle'],
+    ['decoupe', 'Découper', p.contour ? nL + ' lot' + (nL > 1 ? 's' : '') + ' · ' + { volume: 'volume égal', surface: 'surface égale', largeur: 'largeur ' + fmt(p.dec.larg, 1) + ' m' }[p.dec.mode] : 'Bandes à volume égal'],
+    ['lots', 'Lots', nL ? 'Attributaires, volumes, couleurs' : 'Attribuer chaque lot'],
+    ['mesure', 'Mesurer', 'Dessiner une forme : volume instantané']];
+  const prem = !p.contour ? 'plan' : 'decoupe';
+  let resume = '';
+  if (r && (r.lots.length || r.sans.n)) {
+    const d = densiteLot();
+    resume = `<div class="tot" style="margin:0 0 12px"><div class="stat"><span>Volume des lots</span><b>${vol(r.vol)} <small>m³</small></b></div><div class="stat"><span>Surface</span><b>${surfHa(r.surf)} <small>ha</small></b></div><div class="stat"><span>Par hectare</span><b>${r.surf ? fmt(r.vol / r.surf * 10000, 0) : '–'} <small>m³/ha</small></b></div></div>
+    ${d ? `<p class="small" style="margin:-4px 2px 12px">Répartition du bois : <b style="color:${d.cv < 0.2 ? 'var(--ok)' : d.cv < 0.4 ? 'var(--paintink)' : 'var(--danger)'}">${esc(d.avis)}</b> <span class="muted">(de ${fmt(d.min, 0)} à ${fmt(d.max, 0)} m³/ha, variation ${fmt(d.cv * 100, 0)} %)</span></p>` : ''}`;
+  }
+  const alerte = p.vol.mode === 'inv' && !inv ? 'L\'inventaire lié n\'est pas sur cet appareil : choisis-en un autre dans Paramètres.' : p.vol.mode === 'total' && !(p.vol.total > 0) ? 'Saisis le volume total dans Paramètres.' : p.vol.mode === 'ha' && !(p.vol.ha > 0) ? 'Saisis le volume à l\'hectare dans Paramètres.' : '';
+  el.innerHTML = `<p class="muted small" style="margin:0 2px 10px">${esc(LOT.libelleSource(p, inv))}</p>
+  ${alerte ? `<div class="card" style="border:2px solid var(--paint);margin-bottom:12px"><span class="small">${esc(alerte)}</span></div>` : ''}${resume}
+  <div class="mtiles">${tuiles.map(([k, n, d]) => `<button class="mtile ${k === prem ? 'pri' : ''}" data-act="l:ecran" data-v="${k}">${ico[k]}<b>${n}</b><span>${esc(d)}</span></button>`).join('')}</div>
+  <div class="list" style="margin-top:12px"><button class="item big1" data-act="l:ecran" data-v="param"><span class="t"><b>Paramètres</b><span class="muted small">Parcelle, origine du volume</span></span><span aria-hidden="true">›</span></button>
+  <button class="item big1" data-act="l:ecran" data-v="export" ${r && r.lots.length ? '' : 'disabled'}><span class="t"><b>Exporter</b><span class="muted small">PDF du plan avec les lots, Excel, CSV, SHP</span></span><span aria-hidden="true">›</span></button></div>`;
+}
+
+/* ---------- Plan et contour ---------- */
+function ecranPlanLot(el) {
+  const p = S.lot, pdf = p.plan && p.plan.type === 'pdf';
+  const inconnue = p.plan && !(pdf && p.plan.den) && !p.plan.calee && !aDesDonneesMonde();
+  el.innerHTML = `${stageLot()}
+  <div class="tools" role="group" aria-label="Outil">
+    ${[['vue', 'Vue'], ['caler', 'Caler'], ['2pts', 'Calage 2 pts'], ['ici', '📍 Je suis ici']].map(([k, t]) => `<button data-act="l:outil" data-v="${k}" class="${LC.outil === k ? 'on' : ''}" ${k !== 'vue' && !p.plan ? 'disabled' : ''}>${t}</button>`).join('')}
+  </div>
+  <button class="btn pri ${LC.outil === 'poly' ? '' : 'hide'}" id="lfin" data-act="l:finPoly" style="width:100%;margin-bottom:8px">Terminer le contour</button>
+  <div class="two" style="gap:8px"><button class="btn ${p.plan ? '' : 'pri'}" data-act="l:menuPlan">${p.plan ? 'Plan : ' + esc(p.plan.nomFichier || 'chargé') : 'Ajouter le plan (PDF ou image)'}</button><button class="btn ${p.contour ? '' : 'paint'}" data-act="l:menuContour">${p.contour ? 'Contour : ' + surfHa(LOT.aireContour(p.contour)) + ' ha' : 'Contour de la parcelle'}</button></div>
+  ${inconnue ? '<p class="small" style="color:var(--danger);margin:8px 2px 0">Échelle du plan inconnue : saisis l\'échelle 1/… (PDF) ou mesure une distance connue (menu Plan), sinon les surfaces seront fausses.</p>' : ''}
+  ${p.plan ? `<div class="fields" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))">
+    ${pdf ? `<label class="f">Échelle du plan 1/…<input type="number" inputmode="numeric" data-lchg="echelle" placeholder="ex. 5000" value="${esc(p.plan.den ?? '')}"></label>` : ''}
+    ${pdf && p.plan.nbPages > 1 ? `<label class="f">Page<select data-lchg="page">${Array.from({ length: p.plan.nbPages }, (_, i) => `<option value="${i + 1}" ${p.plan.page === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
+  </div>
+  <label class="check"><input type="checkbox" data-lchg="verrou" ${p.plan.verrou ? 'checked' : ''} ${pdf && p.plan.den ? '' : 'disabled'}> Verrouiller la taille (échelle sûre)</label>` : ''}
+  ${calquesLot()}
+  <p class="small muted">${p.plan ? 'Caler : un doigt déplace les tiges et le contour importé sur le plan, deux doigts les tournent. « Je suis ici » : debout à un endroit repérable (coin de parcelle, carrefour), touche ce point sur le plan.' : 'Le plan est facultatif : avec un inventaire GPS, le contour peut être tracé autour des tiges.'}</p>`;
+}
+const aDesDonneesMonde = () => { const p = S.lot; return (p.contour && ['shp', 'tiges', 'dessin'].includes(p.contourSrc)) || (LC.ctx && LC.ctx.tiges.length > 0) || p.zones.some(z => z.src === 'monde'); };
+function stageLot(h) {
+  return `<div class="stage lstage" id="lstage" ${h ? `style="height:${h}"` : ''}><canvas id="lcv"></canvas><div class="hint hide" id="lhint"></div>
+  <button class="lgps ${LC.gps ? 'on' : ''}" data-act="l:gps" aria-label="Ma position GPS" title="Ma position GPS"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <button class="lrec" data-act="l:recentrer" aria-label="Recentrer">⤢</button></div><div class="small" id="lstatut" style="min-height:20px;margin:4px 2px 0"></div>`;
+}
+function calquesLot() {
+  const p = S.lot, dens = p.vol.mode === 'inv' && p.contour && LC.ctx?.tiges.length;
+  return `<div class="row" style="margin-top:6px">${dens ? `<label class="check"><input type="checkbox" data-lchg="voirDens" ${LC.voirDens ? 'checked' : ''}> Carte de densité</label>` : ''}${LC.ctx?.tiges.length ? `<label class="check"><input type="checkbox" data-lchg="voirTiges" ${LC.voirTiges ? 'checked' : ''}> Tiges</label>` : ''}</div>
+  ${dens && LC.voirDens ? legendeDens() : ''}`;
+}
+function legendeDens() {
+  const d = densiteLot(); if (!d) return '';
+  return `<div class="legende" style="align-items:center"><span style="display:inline-block;width:140px;height:12px;border-radius:6px;background:linear-gradient(90deg,${RAMPE.map(c => `rgb(${c[0]},${c[1]},${c[2]})`).join(',')})"></span><span>${fmt(d.min, 0)} → ${fmt(d.max, 0)} m³/ha · <b>${esc(d.avis)}</b></span></div>`;
+}
+function menuPlanLot() {
+  const p = S.lot, m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Plan</h3><div class="list">
+  <button class="btn pri" data-m="choisir">${p.plan ? 'Changer de plan' : 'Choisir un PDF ou une image'}</button>
+  ${p.plan ? '<button class="btn" data-m="dist">Mesurer une distance connue (échelle)</button><button class="btn" data-m="recaler">Recommencer le calage</button><button class="btn danger" data-m="retirer">Retirer le plan</button>' : ''}
+  <button class="btn" data-m="">Fermer</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
+    if (a === 'choisir') choisirPlanLot();
+    if (a === 'dist') { LC.outil = 'dist'; LC.pts2 = []; majOutilsLot(); }
+    if (a === 'recaler') { lcSnap(); p.T = null; initTLot(p); lcReproj(); LC.snap = null; p.plan.calee = false; sauver('lots', p); lotCalc(false); lcAjuster(); }
+    if (a === 'retirer' && await confirmer('Retirer le plan ?', 'Le plan sera retiré de ce projet. Le contour, les lots et les attributaires restent.', 'Retirer')) {
+      lcSnap(); if (p.plan.fichierId) DB.del('fichiers', p.plan.fichierId).catch(() => {});
+      p.plan = null; LC.img = null; LC.dims = null; LC.Tl = null; lcReproj(); LC.snap = null; p.T = null;
+      p.zones.forEach(z => (z.src = 'monde')); if (p.contourSrc === 'plan') p.contourSrc = 'dessin';
+      sauver('lots', p); lotCalc(false); panelLot(); lcAjuster();
+    }
+  });
+  $('#layer').appendChild(m);
+}
+function menuContourLot() {
+  const p = S.lot, m = document.createElement('div'); m.className = 'modal';
+  const ti = LC.ctx?.tiges.length || 0;
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Contour de la parcelle</h3><div class="list">
+  <button class="btn" data-m="crayon">✎ Dessiner au doigt${p.plan ? ' sur le plan' : ''}</button>
+  <button class="btn" data-m="poly">⬠ Dessiner point par point</button>
+  <button class="btn" data-m="shp">Importer un SHP (zip, Lambert 93)</button>
+  ${ti ? `<button class="btn" data-m="tiges">Autour des ${ti} tiges GPS</button>` : ''}
+  ${p.contour ? '<button class="btn danger" data-m="effacer">Effacer le contour</button>' : ''}
+  <button class="btn" data-m="">Fermer</button></div></div>`;
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); const a = b?.dataset.m;
+    if (a === 'crayon' || a === 'poly') { LC.outil = a; LC.but = 'contour'; LC.trace = null; majOutilsLot(); }
+    if (a === 'shp') importerContour();
+    if (a === 'tiges') { definirContour(LOT.contourAutour(LC.ctx.tiges.map(t => [t.x, t.y]), 10), 'tiges'); toast('Contour tracé à 10 m autour des tiges. Tu peux le redessiner sur le plan.'); }
+    if (a === 'effacer' && await confirmer('Effacer le contour ?', 'Les bandes disparaissent avec lui ; les attributaires sont gardés.', 'Effacer')) { p.contour = null; p.contourSrc = ''; p.dec.coupes = []; p.dec.o = null; sauver('lots', p); lotCalc(false); panelLot(); }
+  });
+  $('#layer').appendChild(m);
+}
+function definirContour(rings, src) {
+  const p = S.lot; p.contour = rings; p.contourSrc = src; p.dec.o = null; p.dec.angle = null; p.dec.coupes = [];
+  sauver('lots', p); lotCalc(true); panelLot(); lcAjuster();
+}
+async function importerContour() {
+  const f = await choisirFichier('.zip,application/zip'); if (!f) return;
+  try {
+    const r = await LOT.lireZipContour(JSZip, await f.arrayBuffer());
+    const choisir = ents => { definirContour(ents.flatMap(x => x.rings), 'shp'); S.lot.prj = r.prj || ''; sauver('lots', S.lot); toast('Contour importé : ' + surfHa(LOT.aireContour(S.lot.contour)) + ' ha'); };
+    if (r.entites.length === 1) return choisir(r.entites);
+    // plusieurs polygones (toute la forêt) : on propose d'abord ceux qui portent le numéro de la parcelle
+    const num = String(S.lot.parcelle || '').trim().toLowerCase();
+    const score = e => num && Object.values(e.attrs).some(v => String(v).trim().toLowerCase() === num) ? 1 : 0;
+    const ents = r.entites.map((e, i) => ({ e, i })).sort((a, b) => score(b.e) - score(a.e) || b.e.aire - a.e.aire).slice(0, 60);
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3 style="margin-top:0">${r.entites.length} polygones dans la couche</h3><p class="small muted">Choisis celui de la parcelle.</p><div class="list">
+    ${ents.map(({ e, i }) => `<button class="btn choix" data-m="${i}"><span class="t">${esc(Object.entries(e.attrs).slice(0, 3).map(([k, v]) => k + ' ' + v).join(' · ') || 'Polygone ' + (i + 1))}</span><span class="muted small d">${surfHa(e.aire)} ha</span></button>`).join('')}
+    <button class="btn" data-m="tous">Tous ensemble</button><button class="btn" data-m="x">Annuler</button></div></div>`;
+    m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return; m.remove(); if (!b || b.dataset.m === 'x') return; choisir(b.dataset.m === 'tous' ? r.entites : [r.entites[+b.dataset.m]]); });
+    $('#layer').appendChild(m);
+  } catch (e) { toast('Import impossible : ' + e.message); }
+}
+async function rendrePlan(plan) { // plan PDF (une page) ou image → canevas
+  const rec = await DB.get('fichiers', plan.fichierId);
+  if (!rec) throw new Error('plan introuvable sur cet appareil');
+  if (plan.type === 'pdf') {
+    const lib = await chargerPdfjs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await rec.blob.arrayBuffer()), isEvalSupported: false }).promise;
+    plan.nbPages = doc.numPages; if (!plan.page || plan.page > doc.numPages) plan.page = 1;
+    const page = await doc.getPage(plan.page), v1 = page.getViewport({ scale: 1 }), k = Math.min(3, 2400 / Math.max(v1.width, v1.height)), vp = page.getViewport({ scale: k });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    return { img: c, dims: { w: v1.width, h: v1.height, rot: page.rotate || 0 }, k };
+  }
+  const bmp = await createImageBitmap(rec.blob), k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { img: c, dims: { w: bmp.width, h: bmp.height, rot: 0 }, k };
+}
+async function chargerPlanLot(p) {
+  try { const r = await rendrePlan(p.plan); if (S.lot !== p) return; LC.img = r.img; LC.dims = r.dims; LC.k = r.k; }
+  catch (e) { toast('Lecture du plan impossible : ' + e.message); LC.img = null; LC.dims = null; }
+}
+function boiteMondeLot(p) {
+  const pts = [...(p.contour || []).flat(), ...p.zones.flatMap(z => z.poly), ...(LC.ctx?.tiges || []).map(t => [t.x, t.y])];
+  return pts.length ? LOT.boite(pts) : null;
+}
+function initTLot(p) {
+  if (p.T) return;
+  const W = LC.dims ? LC.dims.w : 600, H = LC.dims ? LC.dims.h : 800, b = boiteMondeLot(p), pdf = p.plan?.type === 'pdf';
+  const ox = b ? (b.x0 + b.x1) / 2 : 700000, oy = b ? (b.y0 + b.y1) / 2 : 6600000;
+  let s = pdf && p.plan.den ? CP.pxParMetre(p.plan.den, 1) : b ? 0.6 * Math.min(W / Math.max(20, b.x1 - b.x0), H / Math.max(20, b.y1 - b.y0)) : pdf ? CP.pxParMetre(5000, 1) : W / 500;
+  p.T = { ox, oy, s, rot: 0, tx: W / 2, ty: H / 2 };
+}
+async function choisirPlanLot() {
+  const f = await choisirFichier('application/pdf,image/*,.pdf'); if (!f) return;
+  const p = S.lot, type = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : 'image';
+  if (f.size > 40 * 1024 * 1024) return toast('Fichier trop gros (40 Mo au plus).');
+  const fid = uid('p'); await DB.put('fichiers', { id: fid, nom: f.name, blob: f, cree: Date.now() });
+  lcSnap();
+  if (p.plan?.fichierId) DB.del('fichiers', p.plan.fichierId).catch(() => {});
+  const m = f.name.match(/1\s*[:/]\s*(\d{3,6})/);
+  p.plan = { fichierId: fid, type, nomFichier: f.name, page: 1, nbPages: 1, den: m ? +m[1] : null, verrou: false };
+  p.T = null; LC.Tl = null; await chargerPlanLot(p); initTLot(p);
+  // ce qui avait été dessiné sans plan reste à sa place dans le monde (snap ignoré : pas d'ancien plan)
+  LC.snap = null; sauver('lots', p); lotCalc(false); LC.outil = 'vue'; panelLot(); lcAjuster();
+  toast(type === 'pdf' && p.plan.nbPages > 1 ? 'Plan chargé : choisis la page de la parcelle.' : aDesDonneesMonde() ? 'Plan chargé. Cale-le avec « Je suis ici », Caler ou le calage 2 points.' : 'Plan chargé. Dessine le contour de la parcelle dessus.');
+}
+
+/* ---------- Canevas : vue, gestes, dessin ---------- */
+function tLot() { const p = S.lot; if (p.plan && p.T) return p.T; if (!LC.Tl) { const b = boiteMondeLot(p); LC.Tl = { ox: b ? (b.x0 + b.x1) / 2 : 700000, oy: b ? (b.y0 + b.y1) / 2 : 6600000, s: 1, rot: 0, tx: 0, ty: 0 }; } return LC.Tl; }
+const lcU = sc => [(sc[0] - LC.V.x) / LC.V.z, (sc[1] - LC.V.y) / LC.V.z];
+const lcEcran = w => { const u = CP.appliquer(tLot(), w); return [u[0] * LC.V.z + LC.V.x, u[1] * LC.V.z + LC.V.y]; };
+const lcMonde = sc => CP.inverser(tLot(), lcU(sc));
+function lcAjuster() {
+  const cv = LC.cv; if (!cv) return; const r = cv.getBoundingClientRect(), p = S.lot, T = tLot();
+  let b = null; const bm = boiteMondeLot(p);
+  if (bm) { const cs = [[bm.x0, bm.y0], [bm.x1, bm.y0], [bm.x1, bm.y1], [bm.x0, bm.y1]].map(w => CP.appliquer(T, w)); b = LOT.boite(cs); const mx = Math.max(10, (b.x1 - b.x0) * 0.08); b = { x0: b.x0 - mx, y0: b.y0 - mx, x1: b.x1 + mx, y1: b.y1 + mx }; }
+  else if (LC.dims) b = { x0: 0, y0: 0, x1: LC.dims.w, y1: LC.dims.h };
+  else b = { x0: -100, y0: -100, x1: 100, y1: 100 };
+  const m = 10; LC.V.z = Math.min((r.width - 2 * m) / Math.max(1, b.x1 - b.x0), (r.height - 2 * m) / Math.max(1, b.y1 - b.y0));
+  LC.V.x = (r.width - (b.x1 - b.x0) * LC.V.z) / 2 - b.x0 * LC.V.z; LC.V.y = (r.height - (b.y1 - b.y0) * LC.V.z) / 2 - b.y0 * LC.V.z;
+  lcDessiner();
+}
+/* Ce qui a été dessiné sur le plan suit le plan pendant le calage (le reste suit le monde : tiges, SHP) */
+function lcSnap() {
+  const p = S.lot; if (!p.plan || !p.T) { LC.snap = null; return; }
+  const T = { ...p.T }, A = w => CP.appliquer(T, w), suit = p.contourSrc === 'plan';
+  const ax = LOT.axe(p);
+  LC.snap = { s: T.s, contour: suit && p.contour ? p.contour.map(r => r.map(A)) : null, zones: p.zones.filter(z => z.src === 'plan').map(z => [z, z.poly.map(A)]),
+    dec: suit && p.dec.o ? { o: A(p.dec.o), o2: A([p.dec.o[0] + 100 * ax.u[0], p.dec.o[1] + 100 * ax.u[1]]), coupes: p.dec.coupes.slice() } : null };
+}
+function lcReproj() {
+  const s = LC.snap, p = S.lot; if (!s) return; const T = tLot(), I = u => CP.inverser(T, u);
+  if (s.contour) p.contour = s.contour.map(r => r.map(I));
+  s.zones.forEach(([z, u]) => (z.poly = u.map(I)));
+  if (s.dec) { const o = I(s.dec.o), o2 = I(s.dec.o2); p.dec.o = o; p.dec.angle = Math.atan2(o2[1] - o[1], o2[0] - o[0]) * 180 / Math.PI; p.dec.coupes = s.dec.coupes.map(t => t * s.s / T.s); }
+}
+function lcInit() {
+  const cv = LC.cv = $('#lcv'), stage = $('#lstage');
+  LC.ro?.disconnect(); LC.ro = new ResizeObserver(() => lcDessiner()); LC.ro.observe(stage);
+  const ptrs = new Map(); let prev = null, down = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const geste = () => { const a = [...ptrs.values()]; if (a.length === 1) return { c: a[0], d: 0, ang: 0, n: 1 }; const [p, q] = a; return { c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: Math.atan2(q[1] - p[1], q[0] - p[0]), n: 2 }; };
+  cv.onpointerdown = e => {
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, pos(e)); prev = geste(); down = { p: pos(e), t: Date.now(), moved: false };
+    if (ptrs.size === 1) {
+      if (LC.outil === 'crayon') LC.trace = [lcMonde(pos(e))];
+      else if (LC.outil === 'vue' && S.lotEcran === 'decoupe') LC.drag = coupeSous(pos(e));
+      else if (LC.outil === 'caler') { lcSnap(); LC.geste = true; }
+    } else { if (LC.outil === 'crayon') LC.trace = null; LC.drag = null; }
+  };
+  cv.onpointermove = e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, pos(e)); const g = geste();
+    if (!prev || prev.n !== g.n) { prev = g; return; }
+    if (down && Math.hypot(pos(e)[0] - down.p[0], pos(e)[1] - down.p[1]) > 6) down.moved = true;
+    if (g.n === 1 && LC.outil === 'crayon' && LC.trace) { const w = lcMonde(pos(e)), l = LC.trace[LC.trace.length - 1], q = lcEcran(l); if (Math.hypot(q[0] - pos(e)[0], q[1] - pos(e)[1]) > 3) LC.trace.push(w); prev = g; lcDessiner(); return; }
+    if (g.n === 1 && LC.drag !== null && LC.drag !== undefined) { deplacerCoupe(LC.drag, lcMonde(pos(e))); prev = g; return; }
+    const ratio = g.n === 2 && prev.d ? g.d / prev.d : 1, dAng = g.n === 2 ? g.ang - prev.ang : 0;
+    if (LC.outil === 'caler' && S.lot.plan && S.lot.T) {
+      const T = S.lot.T, cu0 = lcU(prev.c), cu1 = lcU(g.c), ds = S.lot.plan.verrou ? 1 : ratio, c = Math.cos(dAng), s = Math.sin(dAng), dx = T.tx - cu0[0], dy = T.ty - cu0[1];
+      T.s *= ds; T.rot += dAng; T.tx = cu1[0] + ds * (c * dx - s * dy); T.ty = cu1[1] + ds * (s * dx + c * dy); lcReproj();
+    } else { const pu = lcU(prev.c); LC.V.z = Math.min(400, Math.max(0.002, LC.V.z * ratio)); LC.V.x = g.c[0] - pu[0] * LC.V.z; LC.V.y = g.c[1] - pu[1] * LC.V.z; }
+    prev = g; lcDessiner();
+  };
+  const fin = e => {
+    ptrs.delete(e.pointerId); prev = ptrs.size ? geste() : null;
+    if (ptrs.size) return;
+    const tap = down && !down.moved && Date.now() - down.t < 450;
+    if (LC.outil === 'crayon' && LC.trace) { const t = LC.trace; LC.trace = null; if (t.length >= 3 && !tap) finirForme(t, true); else lcDessiner(); }
+    else if (LC.drag !== null && LC.drag !== undefined) { LC.drag = null; sauver('lots', S.lot); lotCalc(false); lcDessiner(); majDecoupeInfos(); }
+    else if (LC.outil === 'caler' && LC.geste) { LC.geste = false; LC.snap = null; S.lot.plan.calee = true; sauver('lots', S.lot); lotCalc(false); lcDessiner(); }
+    else if (tap) lcTap(pos(e));
+    down = null;
+  };
+  cv.onpointerup = fin; cv.onpointercancel = fin;
+  cv.ondblclick = () => { if (LC.outil === 'poly' && LC.trace && LC.trace.length >= 3) { const t = LC.trace; LC.trace = null; finirForme(t, false); } };
+  cv.onwheel = e => { e.preventDefault(); const c = pos(e), pu = lcU(c); LC.V.z *= Math.exp(-e.deltaY * 0.0015); LC.V.x = c[0] - pu[0] * LC.V.z; LC.V.y = c[1] - pu[1] * LC.V.z; lcDessiner(); };
+  requestAnimationFrame(() => { lcAjuster(); majHintLot(); });
+}
+function lcTap(sc) {
+  const p = S.lot, w = lcMonde(sc);
+  if (LC.outil === 'poly') { (LC.trace ||= []).push(w); majHintLot(); lcDessiner(); return; }
+  if (LC.outil === 'ici') {
+    const g = GPS.courant(); if (!g) { LC.gps = true; GPS.start(); return toast('Position GPS pas encore disponible : attends quelques secondes et touche à nouveau le plan.'); }
+    if (g[2] > 25) toast('GPS peu précis (±' + g[2] + ' m) : le calage le sera aussi.');
+    lcSnap(); const T = p.T, u = CP.appliquer(T, LOT.versL93(g[0], g[1])), cible = lcU(sc); T.tx += cible[0] - u[0]; T.ty += cible[1] - u[1]; lcReproj(); LC.snap = null;
+    p.plan.calee = true; sauver('lots', p); lotCalc(false); LC.outil = 'vue'; majOutilsLot(); toast('Plan calé sur ta position. Affine avec Caler si besoin.'); return;
+  }
+  if (LC.outil === '2pts') {
+    if (LC.pts2.length % 2 === 0) { // repère du monde : on s'accroche à une tige ou à un sommet du contour importé
+      let best = null, bd = 28; const cand = [...(LC.ctx?.tiges || []).map(t => [t.x, t.y]), ...(p.contour && p.contourSrc !== 'plan' ? p.contour.flat() : [])];
+      cand.forEach(q => { const s = lcEcran(q), d = Math.hypot(s[0] - sc[0], s[1] - sc[1]); if (d < bd) { bd = d; best = q; } });
+      if (!best) return toast('Touche une tige ou un coin du contour importé.');
+      LC.pts2.push(best);
+    } else LC.pts2.push(lcU(sc));
+    if (LC.pts2.length === 4) {
+      const [w1, p1, w2, p2] = LC.pts2;
+      if (Math.hypot(w2[0] - w1[0], w2[1] - w1[1]) < 5) toast('Les deux repères sont trop proches, recommence.');
+      else { lcSnap(); p.T = CP.calage2Points(p.T, w1, w2, p1, p2); p.plan.verrou = false; lcReproj(); LC.snap = null; p.plan.calee = true; sauver('lots', p); lotCalc(false); toast('Calage fait.'); }
+      LC.pts2 = []; LC.outil = 'vue'; majOutilsLot();
+    }
+    majHintLot(); lcDessiner(); return;
+  }
+  if (LC.outil === 'dist') {
+    LC.pts2.push(lcU(sc)); lcDessiner();
+    if (LC.pts2.length === 2) {
+      const [a, b] = LC.pts2, du = Math.hypot(b[0] - a[0], b[1] - a[1]); LC.pts2 = [];
+      demanderNombre('Distance entre les deux points', 'En mètres sur le terrain (ex. la barre d\'échelle du plan, ou un côté connu).', 'm').then(D => {
+        if (!(D > 0) || du < 2) { LC.outil = 'vue'; majOutilsLot(); return; }
+        lcSnap(); const T = p.T, c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ds = (du / D) / T.s;
+        T.s *= ds; T.tx = c[0] + ds * (T.tx - c[0]); T.ty = c[1] + ds * (T.ty - c[1]); lcReproj(); LC.snap = null;
+        p.plan.calee = true; p.plan.verrou = false; sauver('lots', p); lotCalc(false); LC.outil = 'vue'; panelLot(); toast('Échelle réglée : ' + fmt(D, 1) + ' m.');
+      });
+    }
+    majHintLot(); return;
+  }
+  if (LC.outil === 'dir') {
+    LC.pts2.push(w); lcDessiner();
+    if (LC.pts2.length === 2) {
+      const [a, b] = LC.pts2; LC.pts2 = [];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1) { p.dec.angle = ((Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI * 10) / 10) % 180 + 180) % 180; /* lot 1 à l'ouest ou au nord */ LOT.couper(p, LC.ctx); sauver('lots', p); lotCalc(false); }
+      LC.outil = 'vue'; panelLot();
+    }
+    majHintLot(); return;
+  }
+  // vue : touche un lot → sa fiche (écran Lots et Découper)
+  if (['decoupe', 'lots'].includes(S.lotEcran)) { const o = lotSous(w); if (o) editerLot(o); }
+}
+function demanderNombre(titre, texte, unite) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(titre)}</h3><p class="small muted">${esc(texte)}</p><div class="row" style="flex-wrap:nowrap"><input type="number" inputmode="decimal" id="dnb" style="flex:1"><span>${esc(unite)}</span></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-r="0">Annuler</button><button class="btn pri" data-r="1">OK</button></div></div>`;
+    const fin = ok => { const v = Number(($('#dnb')?.value || '').replace(',', '.')); m.remove(); res(ok ? v : null); };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b || e.target === m) fin(b?.dataset.r === '1'); });
+    m.addEventListener('keydown', e => { if (e.key === 'Enter') fin(true); });
+    $('#layer').appendChild(m); setTimeout(() => $('#dnb')?.focus(), 30);
+  });
+}
+function finirForme(pts, mainLevee) {
+  const T = tLot(), tolM = 2 / (LC.V.z * T.s);
+  let poly = mainLevee ? LOT.simplifier(pts, tolM) : pts.slice();
+  if (poly.length > 400) poly = LOT.simplifier(poly, tolM * 3);
+  if (poly.length < 3 || LOT.aire(poly) < 1) { toast('Forme trop petite.'); lcDessiner(); return; }
+  poly = poly.map(q => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100]);
+  if (LC.but === 'contour') { LC.but = null; LC.outil = 'vue'; definirContour([poly], S.lot.plan ? 'plan' : 'dessin'); toast('Contour enregistré : ' + surfHa(LOT.aire(poly)) + ' ha'); return; }
+  LC.forme = poly; LC.mesure = LOT.mesurer(S.lot, LC.ctx, poly);
+  if (S.lotEcran === 'mesure') { ecranMesureMaj(); majHintLot(); }
+  lcDessiner();
+}
+const coupeLigne = (p, t) => { const ax = LOT.axe(p), c = [ax.o[0] + ax.n[0] * t, ax.o[1] + ax.n[1] * t]; return [c, [c[0] + ax.u[0], c[1] + ax.u[1]]]; };
+function coupeSous(sc) {
+  const p = S.lot; if (!p.contour || !p.dec.o) return null;
+  let best = null, bd = 24;
+  (p.dec.coupes || []).forEach((t, k) => {
+    const [a, b] = coupeLigne(p, t).map(lcEcran), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    const d = Math.abs((sc[0] - a[0]) * dy - (sc[1] - a[1]) * dx) / L; if (d < bd) { bd = d; best = k; }
+  });
+  if (best !== null && !LOT.dansContour(...lcMonde(sc), p.contour) && LOT.distContour(...lcMonde(sc), p.contour) > 30 / (LC.V.z * tLot().s)) return null;
+  return best;
+}
+function deplacerCoupe(k, w) {
+  const p = S.lot, c = p.dec.coupes, t = LOT.tDe(LOT.axe(p), w[0], w[1]);
+  const lo = k > 0 ? c[k - 1] + 0.5 : -Infinity, hi = k < c.length - 1 ? c[k + 1] - 0.5 : Infinity;
+  c[k] = Math.round(Math.min(hi, Math.max(lo, t)) * 100) / 100;
+  LC.res = LOT.repartir(p, LC.ctx); lcDessiner(); majDecoupeInfos();
+}
+function lotSous(w) { const r = LC.res; if (!r) return null; const p = S.lot;
+  for (const o of r.lots.filter(x => x.type === 'zone')) if (LOT.dansAnneau(w[0], w[1], o.ref.poly)) return o;
+  if (!p.contour || !r.nbBandes || !LOT.dansContour(w[0], w[1], p.contour)) return null;
+  const b = LOT.bandeDe(p.dec.coupes, LOT.tDe(LOT.axe(p), w[0], w[1])); return r.lots[LOT.numeroBande(p, b)];
+}
+function lotGps() { const g = LC.gps ? GPS.courant() : null; if (!g) return null; const w = LOT.versL93(g[0], g[1]); return { w, acc: g[2], lot: lotSous(w) }; }
+const RAMPE = [[255, 247, 188], [254, 196, 79], [236, 112, 20], [204, 52, 20], [127, 29, 29]];
+function couleurRampe(t) { t = Math.max(0, Math.min(1, t)) * (RAMPE.length - 1); const i = Math.min(RAMPE.length - 2, Math.floor(t)), f = t - i, a = RAMPE[i], b = RAMPE[i + 1]; return [0, 1, 2].map(k => Math.round(a[k] + (b[k] - a[k]) * f)); }
+function canevasDensite(d) {
+  const c = document.createElement('canvas'); c.width = d.nx; c.height = d.ny; const ctx = c.getContext('2d'), im = ctx.createImageData(d.nx, d.ny);
+  const span = Math.max(1e-9, d.max - d.min);
+  for (let j = 0; j < d.ny; j++) for (let i = 0; i < d.nx; i++) {
+    const k = j * d.nx + i, o = ((d.ny - 1 - j) * d.nx + i) * 4; if (!d.dedans[k]) continue;
+    const col = couleurRampe((d.val[k] - d.min) / span); im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 170;
+  }
+  ctx.putImageData(im, 0, 0); return c;
+}
+function cheminAnneaux(ctx, rings) { const T = tLot(); ctx.beginPath(); rings.forEach(r => r.forEach((w, i) => { const u = CP.appliquer(T, w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); })); rings.forEach(() => ctx.closePath()); }
+function lcDessiner() {
+  const cv = LC.cv, p = S.lot; if (!cv || !p) return;
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr * LC.V.z, 0, 0, dpr * LC.V.z, dpr * LC.V.x, dpr * LC.V.y);
+  const T = tLot(), lw = 1 / LC.V.z, A = w => CP.appliquer(T, w);
+  if (LC.img && p.plan) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(LC.img, 0, 0, LC.dims.w, LC.dims.h); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = lw; ctx.strokeRect(0, 0, LC.dims.w, LC.dims.h); }
+  const res = LC.geste ? null : LC.res, voirLots = S.lotEcran !== 'plan' || !LC.voirDens;
+  // carte de densité
+  if (LC.voirDens && p.contour && S.lotEcran !== 'lots') {
+    const d = densiteLot();
+    if (d) { LC.densCv ||= canevasDensite(d); const c = Math.cos(T.rot), sn = Math.sin(T.rot), k = T.s * d.pas, o = A([d.x0, d.y0 + d.ny * d.pas]);
+      ctx.save(); cheminAnneaux(ctx, p.contour); ctx.clip('evenodd'); ctx.transform(k * c, k * sn, -k * sn, k * c, o[0], o[1]); ctx.imageSmoothingEnabled = true; ctx.drawImage(LC.densCv, 0, 0); ctx.restore(); }
+  }
+  // lots (bandes puis zones dessinées)
+  if (res && p.contour && voirLots && S.lotEcran !== 'plan') {
+    const ax = LOT.axe(p), c = p.dec.coupes || [];
+    for (let b = 0; b <= c.length && res.nbBandes; b++) {
+      const o = res.lots[LOT.numeroBande(p, b)]; if (!o) continue;
+      cheminAnneaux(ctx, LOT.anneauxBande(p.contour, ax, b ? c[b - 1] : null, b < c.length ? c[b] : null)); if (!LC.voirDens) { ctx.fillStyle = o.col + '55'; ctx.fill('evenodd'); }
+    }
+  }
+  if (S.lotEcran !== 'plan' || res) p.zones.forEach(z => { cheminAnneaux(ctx, [z.poly]); ctx.fillStyle = z.type === 'exclu' ? 'rgba(90,90,90,.45)' : z.col + '66'; ctx.fill(); ctx.strokeStyle = z.type === 'exclu' ? '#444' : z.col; ctx.lineWidth = 2 * lw; ctx.setLineDash(z.type === 'exclu' ? [6 * lw, 4 * lw] : []); ctx.stroke(); ctx.setLineDash([]); });
+  // contour
+  if (p.contour) { cheminAnneaux(ctx, p.contour); ctx.strokeStyle = '#173d2b'; ctx.lineWidth = 3 * lw; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1 * lw; ctx.stroke(); }
+  // limites entre bandes
+  if (p.contour && p.dec.o && S.lotEcran !== 'plan' && (p.dec.coupes || []).length) {
+    ctx.save(); cheminAnneaux(ctx, p.contour); ctx.clip('evenodd');
+    const b = LOT.boite(p.contour.flat()), L = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) * 1.5, ax = LOT.axe(p);
+    p.dec.coupes.forEach((t, k) => {
+      const c = [ax.o[0] + ax.n[0] * t, ax.o[1] + ax.n[1] * t], a = A([c[0] - ax.u[0] * L, c[1] - ax.u[1] * L]), z = A([c[0] + ax.u[0] * L, c[1] + ax.u[1] * L]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(z[0], z[1]); ctx.strokeStyle = LC.drag === k ? '#ff6a2b' : '#14211a'; ctx.lineWidth = (LC.drag === k ? 4 : 2.4) * lw; ctx.stroke();
+    });
+    ctx.restore();
+  }
+  // tiges
+  if (LC.voirTiges && LC.ctx?.tiges.length && !(S.lotEcran === 'plan' && LC.voirDens && !LC.geste)) {
+    const vmax = Math.max(...LC.ctx.tiges.map(t => t.v / t.n)) || 1;
+    LC.ctx.tiges.forEach(t => { const u = A([t.x, t.y]); ctx.beginPath(); ctx.arc(u[0], u[1], (1.6 + 2.8 * Math.sqrt(t.v / t.n / vmax)) * lw, 0, 7); ctx.fillStyle = t.pos === 'hors' ? '#9aa39d' : (t.z >= 0 && LC.ctx.zs[t.z].type === 'exclu') ? '#6b7280' : '#173d2b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1 * lw; ctx.stroke(); });
+  }
+  // étiquettes des lots
+  const cps = p.dec.coupes || [], largB = k => { const b = p.dec.inverse ? cps.length - k : k; return b > 0 && b < cps.length ? cps[b] - cps[b - 1] : Infinity; };
+  if (res && voirLots && S.lotEcran !== 'plan') res.lots.forEach((o, i) => {
+    if (o.cx === null) return; const u = A([o.cx, o.cy]);
+    const taille = Math.min(Math.sqrt(o.surf), o.type === 'bande' ? largB(i) : Infinity) * T.s * LC.V.z; // largeur du lot à l'écran (px) : moins de texte si petit
+    const l1 = String(o.num), l2 = taille > 54 ? vol(o.vol) + ' m³' : '', l3 = o.pers && taille > 80 ? o.pers.slice(0, 18) : '';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const txt = (s, y, px, w) => { ctx.font = `${w} ${px * lw}px system-ui,sans-serif`; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 4 * lw; ctx.strokeText(s, u[0], u[1] + y * lw); ctx.fillStyle = '#14211a'; ctx.fillText(s, u[0], u[1] + y * lw); };
+    if (!l2) txt(l1, 0, 13, 800); else { txt(l1, l3 ? -14 : -8, 17, 800); txt(l2, l3 ? 3 : 9, 12.5, 700); if (l3) txt(l3, 18, 11.5, 600); }
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  });
+  // forme mesurée, tracé en cours
+  const forme = (pts, ferme) => { if (!pts || pts.length < 2) return; ctx.beginPath(); pts.forEach((w, i) => { const u = A(w); i ? ctx.lineTo(u[0], u[1]) : ctx.moveTo(u[0], u[1]); }); if (ferme) ctx.closePath(); };
+  if (LC.forme && S.lotEcran === 'mesure') { forme(LC.forme, true); ctx.fillStyle = 'rgba(255,106,43,.25)'; ctx.fill(); ctx.strokeStyle = '#ff6a2b'; ctx.lineWidth = 3 * lw; ctx.stroke(); }
+  if (LC.trace) { forme(LC.trace, LC.outil === 'poly'); ctx.strokeStyle = '#ff6a2b'; ctx.lineWidth = 3 * lw; ctx.setLineDash([8 * lw, 5 * lw]); ctx.stroke(); ctx.setLineDash([]); if (LC.outil === 'poly') LC.trace.forEach(w => { const u = A(w); ctx.beginPath(); ctx.arc(u[0], u[1], 5 * lw, 0, 7); ctx.fillStyle = '#ff6a2b'; ctx.fill(); }); }
+  // repères de calage / direction / distance
+  LC.pts2.forEach((q, i) => { const monde = LC.outil === 'dir' || (LC.outil === '2pts' && i % 2 === 0); const u = monde ? A(q) : q; ctx.fillStyle = monde ? '#e8461a' : '#173d2b'; ctx.beginPath(); ctx.arc(u[0], u[1], 7 * lw, 0, 7); ctx.fill(); });
+  // position GPS
+  const gp = lotGps();
+  if (gp) { const u = A(gp.w); ctx.beginPath(); ctx.arc(u[0], u[1], Math.max(8 * lw, gp.acc * T.s), 0, 7); ctx.fillStyle = 'rgba(37,99,235,.15)'; ctx.fill(); ctx.beginPath(); ctx.arc(u[0], u[1], 7 * lw, 0, 7); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * lw; ctx.stroke(); }
+  majStatutLot(gp);
+}
+function majStatutLot(gp) {
+  const el = $('#lstatut'); if (!el) return;
+  if (gp === undefined) gp = lotGps();
+  let t = '';
+  if (LC.gps && !gp) t = GPS.err || 'GPS : recherche de la position…';
+  else if (gp) t = gp.lot ? `📍 Tu es dans le <b>lot ${gp.lot.num}</b>${gp.lot.pers ? ' (' + esc(gp.lot.pers) + ')' : ''} · ±${gp.acc} m` : `📍 Hors des lots · ±${gp.acc} m`;
+  el.innerHTML = t;
+}
+function majHintLot() {
+  const h = $('#lhint'); if (!h) return;
+  const msg = { caler: 'Un doigt : déplacer les tiges et le contour importé sur le plan. Deux doigts : tourner' + (S.lot.plan?.verrou ? '.' : ' et ajuster la taille.'),
+    ici: 'Touche sur le plan l\'endroit où tu te trouves.',
+    '2pts': ['Touche une tige ou un coin du contour importé.', 'Touche le même endroit sur le plan.', 'Touche un 2e repère, loin du premier.', 'Touche ce 2e endroit sur le plan.'][LC.pts2.length],
+    dist: ['Touche le début d\'une distance connue (barre d\'échelle…).', 'Touche la fin de cette distance.'][LC.pts2.length],
+    dir: ['Touche un point de la future limite entre deux lots.', 'Touche un 2e point dans la même direction.'][LC.pts2.length],
+    crayon: 'Dessine au doigt sans lever, la forme se ferme toute seule. Deux doigts : déplacer la vue.',
+    poly: 'Touche les sommets un par un, puis « Terminer » (ou double-clic).' }[LC.outil];
+  const cache = S.lotEcran === 'mesure' && LC.forme && LC.outil === 'crayon'; // déjà compris : on libère la vue
+  h.textContent = cache ? '' : msg || ''; h.classList.toggle('hide', cache || !msg);
+}
+function majOutilsLot() {
+  document.querySelectorAll('[data-act="l:outil"]').forEach(b => b.classList.toggle('on', b.dataset.v === LC.outil));
+  const fin = $('#lfin'); if (fin) fin.classList.toggle('hide', LC.outil !== 'poly');
+  majHintLot(); lcDessiner();
+}
+
+/* ---------- Découper ---------- */
+function ecranDecoupe(el) {
+  const p = S.lot, d = p.dec;
+  if (!p.contour) { el.innerHTML = `<div class="empty">Il faut d'abord le contour de la parcelle.<br><br><button class="btn pri" data-act="l:ecran" data-v="plan">Aller au plan</button></div>`; return; }
+  el.innerHTML = `${stageLot('min(56vh,600px)')}
+  <div class="mode c3" role="group" aria-label="Découpage" style="margin-top:10px">${[['volume', 'Volume égal'], ['surface', 'Surface égale'], ['largeur', 'Largeur fixe']].map(([k, t]) => `<button class="${d.mode === k ? 'on' : ''}" data-act="l:dmode" data-v="${k}" ${k === 'volume' && p.vol.mode !== 'inv' ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+  ${d.mode === 'largeur' ? `<div class="rbloc"><div class="rlab">Largeur des bandes</div><div class="stepper"><button data-act="l:larg" data-v="-5" aria-label="Moins">−</button><b>${fmt(d.larg, 1)} <small class="muted" style="font-size:16px">m</small></b><button data-act="l:larg" data-v="5" aria-label="Plus">+</button></div></div>`
+    : `<div class="rbloc"><div class="rlab">Nombre de lots</div><div class="stepper"><button data-act="l:nlots" data-v="-1" aria-label="Moins">−</button><b>${d.n}</b><button data-act="l:nlots" data-v="1" aria-label="Plus">+</button></div></div>`}
+  <div class="tools" role="group" aria-label="Direction"><button data-act="l:angle" data-v="-5" aria-label="Tourner les limites à gauche">⟲ 5°</button><button data-act="l:angle" data-v="5" aria-label="Tourner les limites à droite">⟳ 5°</button><button data-act="l:outil" data-v="dir" class="${LC.outil === 'dir' ? 'on' : ''}">Tracer</button><button data-act="l:inverse" aria-label="Numéroter dans l'autre sens">1 ⇄ ${d.n}</button></div>
+  <div id="ldinfos"></div>
+  ${calquesLot()}
+  <p class="small muted">Glisse une limite au doigt pour l'ajuster : les volumes se recalculent tout de suite. Touche un lot pour l'attribuer. « Tracer » : touche deux points pour donner la direction des limites.</p>`;
+  majDecoupeInfos();
+}
+function majDecoupeInfos() {
+  const el = $('#ldinfos'), r = LC.res; if (!el || !r) return;
+  const bandes = r.lots.filter(o => o.type === 'bande');
+  el.innerHTML = `<div class="tot" style="margin:6px 0"><div class="stat"><span>Lots</span><b>${r.lots.length}</b></div><div class="stat"><span>Moyenne / lot</span><b>${vol(r.moyBande)} <small>m³</small></b></div><div class="stat"><span>Écart max</span><b style="color:${r.ecartMax < 0.1 ? 'var(--ok)' : r.ecartMax < 0.25 ? 'var(--paintink)' : 'var(--danger)'}">${fmt(r.ecartMax * 100, 0)} <small>%</small></b></div></div>
+  <div class="lchips">${bandes.map(o => `<button data-act="l:lot" data-k="${o.num - 1}" style="border-color:${o.col}"><i style="background:${o.col}"></i><b>${o.num}</b> ${vol(o.vol)} m³</button>`).join('')}</div>`;
+}
+
+/* ---------- Lots et attributaires ---------- */
+function ecranLots(el) {
+  const r = LC.res, p = S.lot;
+  if (!r || !r.lots.length) { el.innerHTML = `<div class="empty">Aucun lot pour l'instant.<br><br><button class="btn pri" data-act="l:ecran" data-v="${p.contour ? 'decoupe' : 'plan'}">${p.contour ? 'Découper la parcelle' : 'Aller au plan'}</button></div>`; return; }
+  const moy = r.vol / r.lots.length;
+  el.innerHTML = `<div class="tot" style="margin:0 0 10px"><div class="stat"><span>Lots</span><b>${r.lots.length}</b></div><div class="stat"><span>Volume</span><b>${vol(r.vol)} <small>m³</small></b></div><div class="stat"><span>Surface</span><b>${surfHa(r.surf)} <small>ha</small></b></div></div>
+  ${alertesLot(r)}
+  <div class="list">${r.lots.map((o, i) => { const e = moy ? (o.vol - moy) / moy : 0;
+    return `<button class="item lotrow" data-act="l:lotI" data-i="${i}"><span class="sw" style="background:${o.col}">${o.num}</span><span class="t"><b>${esc(o.pers || (o.type === 'zone' && o.ref.nom ? o.ref.nom : 'À attribuer'))}</b><span class="muted small">${surfHa(o.surf)} ha${o.n ? ' · ' + fmt(o.n, 0) + ' tiges' : ''}${o.type === 'zone' ? ' · dessiné' : ''}</span></span><span class="k">${vol(o.vol)} <small class="muted">m³</small><small class="d" style="display:block;font-size:12px;font-weight:600;color:${Math.abs(e) < 0.1 ? 'var(--mute)' : 'var(--paintink)'}">${Math.round(Math.abs(e) * 100) === 0 ? '' : e > 0 ? '+' : '−'}${fmt(Math.abs(e) * 100, 0)} %</small></span></button>`; }).join('')}</div>
+  ${stageLot('min(46vh,460px)')}`;
+}
+function alertesLot(r) {
+  const a = [];
+  if (r.sans.n) a.push(`${fmt(r.sans.n, 0)} tige${r.sans.n > 1 ? 's' : ''} sans GPS (${vol(r.sans.v)} m³) ${S.lot.vol.sansGps === 'prorata' ? 'réparties au prorata de la surface' : 'non réparties'}.`);
+  if (r.hors.n) a.push(`${fmt(r.hors.n, 0)} tige${r.hors.n > 1 ? 's' : ''} hors de la parcelle (${vol(r.hors.v)} m³) non comptée${r.hors.n > 1 ? 's' : ''}.`);
+  if (r.exclu.surf) a.push(`Zones exclues : ${surfHa(r.exclu.surf)} ha${r.exclu.vol ? ', ' + vol(r.exclu.vol) + ' m³' : ''}.`);
+  return a.length ? `<p class="small muted" style="margin:0 2px 10px">${a.map(esc).join('<br>')}</p>` : '';
+}
+function editerLot(o) {
+  const p = S.lot, z = o.type === 'zone' ? o.ref : null, meta = z || p.lots[o.num - 1]; if (!meta) return;
+  const m = document.createElement('div'); m.className = 'modal';
+  let col = meta.col;
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Lot ${o.num} <span class="muted small">${vol(o.vol)} m³ · ${surfHa(o.surf)} ha</span></h3>
+  ${z ? `<label class="f">Nom du lot<input type="text" id="leNom" value="${esc(z.nom)}" placeholder="ex. Lot du chemin"></label>` : ''}
+  <label class="f" style="margin-top:8px">Attributaire<input type="text" id="lePers" value="${esc(meta.pers)}" placeholder="Nom et prénom" autocomplete="off"></label>
+  <div class="lab">Couleur</div><div class="couls">${LOT.PALETTE.map(c => `<button data-c="${c}" class="${c === col ? 'on' : ''}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join('')}</div>
+  <label class="f" style="margin-top:8px">Note<input type="text" id="leNote" value="${esc(meta.note)}"></label>
+  <div class="row" style="justify-content:space-between;margin-top:12px">${z ? '<button class="btn danger" data-r="suppr">Supprimer ce lot</button>' : '<span></span>'}<span class="row"><button class="btn" data-r="0">Annuler</button><button class="btn pri" data-r="1">Enregistrer</button></span></div></div>`;
+  m.addEventListener('click', async e => {
+    const c = e.target.closest('[data-c]'); if (c) { col = c.dataset.c; m.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === c)); return; }
+    const b = e.target.closest('[data-r]'); if (!b && e.target !== m) return;
+    const r = b?.dataset.r;
+    if (r === '1') { meta.pers = ($('#lePers').value || '').trim(); meta.note = ($('#leNote').value || '').trim(); meta.col = col; if (z) z.nom = ($('#leNom').value || '').trim(); meta.m = Date.now(); sauver('lots', p); }
+    if (r === 'suppr') { if (!await confirmer('Supprimer ce lot dessiné ?', 'Son contenu revient aux bandes.', 'Supprimer')) return; p.zones = p.zones.filter(x => x !== z); (p.zonesSupprimees ||= []).push(z.id); sauver('lots', p); m.remove(); lotCalc(true); panelLot(); return; }
+    m.remove(); if (r === '1') { lotCalc(false); panelLot(); }
+  });
+  $('#layer').appendChild(m); setTimeout(() => $('#lePers')?.focus(), 30);
+}
+
+/* ---------- Mesurer une forme ---------- */
+function ecranMesure(el) {
+  const p = S.lot, excl = p.zones.filter(z => z.type === 'exclu');
+  if (LC.outil === 'vue' && !LC.forme) LC.outil = 'crayon';
+  el.innerHTML = `${stageLot('min(56vh,600px)')}
+  <div class="tools" role="group" aria-label="Outil">${[['crayon', '✎ Crayon'], ['poly', '⬠ Points'], ['vue', '✋ Vue']].map(([k, t]) => `<button data-act="l:outil" data-v="${k}" class="${LC.outil === k ? 'on' : ''}">${t}</button>`).join('')}<button data-act="l:effacerForme">Effacer</button></div>
+  <button class="btn pri ${LC.outil === 'poly' ? '' : 'hide'}" id="lfin" data-act="l:finPoly" style="width:100%;margin-bottom:8px">Terminer la forme</button>
+  <div id="lmes"></div>
+  ${calquesLot()}
+  ${excl.length ? `<h3>Zones exclues</h3><div class="list">${excl.map(z => `<div class="item"><span class="t"><b>${esc(z.nom || 'Zone exclue')}</b><span class="muted small">${surfHa(LOT.aire(z.poly))} ha</span></span><button class="btn danger" data-act="l:supprZone" data-id="${esc(z.id)}">Retirer</button></div>`).join('')}</div>` : ''}`;
+  ecranMesureMaj();
+}
+function ecranMesureMaj() {
+  const el = $('#lmes'); if (!el) return; const m = LC.mesure;
+  if (!m) { el.innerHTML = '<p class="small muted" style="margin:4px 2px">Dessine une forme sur la carte : le volume qu\'elle contient s\'affiche tout de suite.</p>'; return; }
+  el.innerHTML = `<div class="tot" style="margin:4px 0 8px"><div class="stat"><span>Volume</span><b>${m.vol === null ? '–' : vol(m.vol)} <small>m³</small></b></div><div class="stat"><span>Surface</span><b>${surfHa(m.surf)} <small>ha</small></b></div><div class="stat"><span>${m.n ? 'Tiges' : 'Par hectare'}</span><b>${m.n ? fmt(m.n, 0) : m.volHa === null ? '–' : fmt(m.volHa, 0) + ' <small>m³/ha</small>'}</b></div></div>
+  ${m.n && m.volHa !== null ? `<p class="small muted" style="margin:0 2px 8px">${fmt(m.volHa, 0)} m³/ha${m.vol - m.vGps > 0.05 ? ' · dont ' + vol(m.vol - m.vGps) + ' m³ des tiges sans GPS, au prorata' : ''}</p>` : ''}
+  <div class="two" style="gap:8px"><button class="btn paint" data-act="l:garder" data-v="lot">Garder comme lot</button><button class="btn" data-act="l:garder" data-v="exclu">Zone exclue</button></div>`;
+}
+
+/* ---------- Paramètres ---------- */
+function ecranParamLot(el) {
+  const p = S.lot, v = p.vol, inv = invDuLot(p), is = S.inventaires.slice().sort(CP.comparerFiches);
+  el.innerHTML = `<div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <label class="f">Forêt<input type="text" data-lchamp="foret" value="${esc(p.foret)}"></label><label class="f">Parcelle<input type="text" data-lchamp="parcelle" value="${esc(p.parcelle)}"></label>
+    <label class="f">Date<input type="date" data-lchamp="date" value="${esc(p.date)}"></label></div>
+  <h3>Origine du volume</h3>
+  <div class="mode c3" role="group" aria-label="Origine du volume">${[['inv', 'Inventaire'], ['total', 'Volume total'], ['ha', 'Volume / ha']].map(([k, t]) => `<button class="${v.mode === k ? 'on' : ''}" data-act="l:vmode" data-v="${k}">${t}</button>`).join('')}</div>
+  ${v.mode === 'inv' ? `<label class="f">Inventaire<select data-lchg="invId"><option value="">— choisir —</option>${is.map(i => `<option value="${esc(i.id)}" ${i.id === v.invId ? 'selected' : ''}>${esc((i.foret ? i.foret + ' · ' : '') + titreInv(i) + ' (' + i.tiges.length + ' tiges, ' + i.tiges.filter(t => t.g).length + ' GPS)')}</option>`).join('')}</select></label>
+    <label class="f" style="margin-top:8px">Tiges comptées<select data-lchg="filtre">${INV.FILTRES.map(([k, t]) => `<option value="${esc(k)}" ${k === v.filtre ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    <div class="lab small muted" style="margin:10px 0 4px">Tiges sans position GPS</div>
+    <div class="mode" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="${v.sansGps === 'prorata' ? 'on' : ''}" data-act="l:sansGps" data-v="prorata">Au prorata de la surface</button><button class="${v.sansGps === 'ignorer' ? 'on' : ''}" data-act="l:sansGps" data-v="ignorer">Ne pas compter</button></div>
+    ${inv ? `<p class="small muted">Volume calculé comme dans l'inventaire : ${esc(INV.libelleReglage(inv.calcul))}.</p>` : ''}`
+    : v.mode === 'total' ? `<label class="f">Volume total à répartir (m³)<input type="number" inputmode="decimal" data-lchamp="vol.total" value="${esc(v.total ?? '')}"></label><p class="small muted">Réparti au prorata de la surface de chaque lot.</p>`
+    : `<label class="f">Volume à l'hectare (m³/ha)<input type="number" inputmode="decimal" data-lchamp="vol.ha" value="${esc(v.ha ?? '')}"></label>`}
+  <label class="f" style="margin-top:12px">Notes<textarea data-lchamp="notes">${esc(p.notes)}</textarea></label>
+  <button class="btn pri" data-act="l:pvalider" style="width:100%;min-height:56px;margin-top:14px;font-size:18px">✓ Valider</button>
+  <button class="btn danger" data-act="l:supprimer" style="width:100%;margin-top:22px">Supprimer cette répartition</button>`;
+}
+
+/* ---------- Exports ---------- */
+function ecranExportLot(el) {
+  el.innerHTML = `<div class="list">
+  <button class="item big1" data-act="l:exp" data-v="pdf"><span class="t"><b>Plan des lots (PDF)</b><span class="muted small">${S.lot.plan ? 'Le plan avec les lots, leurs volumes et les attributaires' : 'Carte des lots à l\'échelle'} + tableau</span></span></button>
+  <button class="item big1" data-act="l:exp" data-v="xlsx"><span class="t"><b>Tableau Excel</b><span class="muted small">Lots, attributaires, surfaces, volumes</span></span></button>
+  <button class="item big1" data-act="l:exp" data-v="csv"><span class="t"><b>Tableau CSV</b><span class="muted small">Même tableau, texte séparé par des points-virgules</span></span></button>
+  <button class="item big1" data-act="l:exp" data-v="shp"><span class="t"><b>Couche SIG (SHP)</b><span class="muted small">Polygones des lots en Lambert 93, pour QGIS</span></span></button></div>`;
+}
+const winAnsi = s => String(s ?? '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/…/g, '...').replace(/[^ -~ -ÿ€]/g, '?');
+async function exportLot(type) {
+  const p = S.lot, r = LC.res, inv = invDuLot(p); if (!r || !r.lots.length) return toast('Aucun lot à exporter.');
+  try {
+    if (type === 'xlsx') return telecharger(LOT.nomFichier(p, 'xlsx'), new Blob([await INV.ecrireXlsx(JSZip, LOT.feuilles(p, r, inv))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    if (type === 'csv') return telecharger(LOT.nomFichier(p, 'csv'), INV.csv(LOT.feuilles(p, r, inv)[0].lignes), 'text/csv;charset=utf-8');
+    if (type === 'shp') {
+      const ax = LOT.axe(p), c = p.dec.coupes || [], ents = [];
+      for (let b = 0; b < r.nbBandes; b++) { const o = r.lots[LOT.numeroBande(p, b)], rings = LOT.anneauxBande(p.contour, ax, b ? c[b - 1] : null, b < c.length ? c[b] : null); if (rings.length) ents.push({ lot: o.num, type: 'bande', attrib: o.pers, surf: o.surf, vol: o.vol, note: o.ref?.note || '', rings }); }
+      ents.sort((a, b) => a.lot - b.lot);
+      r.lots.filter(o => o.type === 'zone').forEach(o => ents.push({ lot: o.num, type: 'dessine', attrib: o.pers, surf: o.surf, vol: o.vol, note: o.ref.nom || o.ref.note || '', rings: [o.ref.poly] }));
+      p.zones.filter(z => z.type === 'exclu').forEach(z => ents.push({ lot: '', type: 'exclue', attrib: '', surf: LOT.aire(z.poly), vol: 0, note: z.nom || '', rings: [z.poly] }));
+      const f = LOT.ecrireSHPPolygones(ents, p.contourSrc === 'shp' ? p.prj : ''), base = LOT.nomFichier(p, '').replace(/\.$/, '');
+      const z = new JSZip(); ['shp', 'shx', 'dbf', 'prj', 'cpg'].forEach(k => z.file(base + '.' + k, f[k]));
+      return telecharger(base + '.zip', await z.generateAsync({ type: 'blob' }));
+    }
+    if (type === 'pdf') return exportPDFLot();
+  } catch (e) { toast('Export impossible : ' + e.message); }
+}
+async function exportPDFLot() {
+  const p = S.lot, r = LC.res, inv = invDuLot(p);
+  toast('Préparation du PDF…'); await chargerScript('lib/pdf-lib.js');
+  const { PDFDocument, rgb, StandardFonts } = PDFLib;
+  const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.Helvetica), gras = await out.embedFont(StandardFonts.HelveticaBold);
+  let page, U, origine, echelle = 1; // U : monde → unités de la page (y vers le bas depuis « origine »)
+  if (p.plan && p.T && LC.dims) {
+    const rec = await DB.get('fichiers', p.plan.fichierId); if (!rec) throw new Error('plan introuvable sur cet appareil');
+    if (p.plan.type === 'pdf') {
+      const src = await PDFDocument.load(await rec.blob.arrayBuffer(), { ignoreEncryption: true });
+      [page] = await out.copyPages(src, [p.plan.page - 1]); out.addPage(page);
+      const mb = page.getMediaBox(); origine = [mb.x, mb.y + mb.height]; U = w => CP.appliquer(p.T, w);
+    } else {
+      const bytes = new Uint8Array(await rec.blob.arrayBuffer());
+      const img = /png/i.test(rec.blob.type) || /\.png$/i.test(rec.nom) ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+      const k = Math.min(1, 842 / Math.max(LC.dims.w, LC.dims.h)) * 1.5; page = out.addPage([LC.dims.w * k, LC.dims.h * k]); page.drawImage(img, { x: 0, y: 0, width: LC.dims.w * k, height: LC.dims.h * k });
+      origine = [0, LC.dims.h * k]; echelle = k; U = w => { const u = CP.appliquer(p.T, w); return [u[0] * k, u[1] * k]; };
+    }
+  } else {
+    const b = boiteMondeLot(p), bw = Math.max(10, b.x1 - b.x0), bh = Math.max(10, b.y1 - b.y0), pays = bw > bh;
+    const W = pays ? 842 : 595, H = pays ? 595 : 842, m = 40, s = Math.min((W - 2 * m) / bw, (H - 2 * m - 30) / bh);
+    page = out.addPage([W, H]); origine = [0, H];
+    U = w => [m + (w[0] - b.x0) * s + ((W - 2 * m) - bw * s) / 2, m + 30 + (b.y1 - w[1]) * s];
+    // barre d'échelle et nord
+    const pas = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => x * s > 60) || 1000;
+    page.drawLine({ start: { x: m, y: 24 }, end: { x: m + pas * s, y: 24 }, thickness: 2, color: rgb(0, 0, 0) });
+    page.drawText(pas + ' m', { x: m + pas * s + 6, y: 20, size: 9, font });
+    page.drawText('N ↑'.replace('↑', '^'), { x: W - m - 20, y: H - m, size: 12, font: gras });
+  }
+  const P = w => { const u = U(w); return [origine[0] + u[0], origine[1] - u[1]]; };
+  const chemin = rings => rings.map(rg => rg.map((w, i) => { const u = U(w); return (i ? 'L' : 'M') + u[0].toFixed(2) + ' ' + u[1].toFixed(2); }).join(' ') + ' Z').join(' ');
+  const hex = c => rgb(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255);
+  const ax = LOT.axe(p), c = p.dec.coupes || [];
+  for (let b = 0; b < r.nbBandes; b++) { const o = r.lots[LOT.numeroBande(p, b)], rings = LOT.anneauxBande(p.contour, ax, b ? c[b - 1] : null, b < c.length ? c[b] : null); if (rings.length) page.drawSvgPath(chemin(rings), { x: origine[0], y: origine[1], color: hex(o.col), opacity: 0.3, borderColor: rgb(0.08, 0.13, 0.1), borderWidth: 1 }); }
+  p.zones.forEach(z => page.drawSvgPath(chemin([z.poly]), { x: origine[0], y: origine[1], color: z.type === 'exclu' ? rgb(0.4, 0.4, 0.4) : hex(z.col), opacity: z.type === 'exclu' ? 0.35 : 0.4, borderColor: z.type === 'exclu' ? rgb(0.25, 0.25, 0.25) : hex(z.col), borderWidth: 1.2, borderDashArray: z.type === 'exclu' ? [3, 2] : undefined }));
+  if (p.contour) page.drawSvgPath(chemin(p.contour), { x: origine[0], y: origine[1], borderColor: rgb(0.09, 0.24, 0.17), borderWidth: 2 });
+  const fs = Math.max(6, Math.min(14, 9 * echelle * 1.2));
+  r.lots.forEach(o => {
+    if (o.cx === null) return; const q = P([o.cx, o.cy]);
+    const ls = [[String(o.num), gras, fs * 1.3], [vol(o.vol) + ' m³', font, fs], ...(o.pers ? [[winAnsi(o.pers).slice(0, 26), font, fs * 0.9]] : [])];
+    let y = q[1] + (ls.length - 1) * fs * 0.6;
+    ls.forEach(([t, f, sz]) => { const w = f.widthOfTextAtSize(t, sz); page.drawRectangle({ x: q[0] - w / 2 - 1.5, y: y - sz * 0.25, width: w + 3, height: sz * 1.05, color: rgb(1, 1, 1), opacity: 0.75 }); page.drawText(t, { x: q[0] - w / 2, y, size: sz, font: f, color: rgb(0.08, 0.13, 0.1) }); y -= sz * 1.15; });
+  });
+  // page tableau
+  const T2 = out.addPage([595, 842]); let y = 800; const L = (t, x, sz = 10, f = font) => T2.drawText(winAnsi(t), { x, y, size: sz, font: f, color: rgb(0.08, 0.13, 0.1) });
+  L('Répartition des lots - ' + [p.foret, p.parcelle ? 'parcelle ' + p.parcelle : ''].filter(Boolean).join(' '), 40, 15, gras); y -= 20;
+  L((p.date ? p.date.split('-').reverse().join('/') + ' · ' : '') + LOT.libelleSource(p, inv), 40, 9); y -= 14;
+  const d = densiteLot(); if (d) { L('Répartition du bois sur la parcelle : ' + d.avis + ' (de ' + fmt(d.min, 0) + ' à ' + fmt(d.max, 0) + ' m3/ha)', 40, 9); y -= 14; }
+  y -= 10; const cols = [40, 80, 290, 360, 430, 500];
+  ['Lot', 'Attributaire', 'Surface (ha)', 'Volume (m3)', 'm3/ha', 'Part'].forEach((t, i) => L(t, cols[i], 9.5, gras)); y -= 6;
+  T2.drawLine({ start: { x: 40, y }, end: { x: 555, y }, thickness: 0.8, color: rgb(0.6, 0.6, 0.6) }); y -= 14;
+  for (const o of r.lots) {
+    if (y < 60) break;
+    T2.drawRectangle({ x: 40, y: y - 2, width: 9, height: 9, color: hex(o.col) });
+    L(String(o.num), 53, 10, gras); L((o.pers || (o.type === 'zone' ? o.ref.nom : '') || '').slice(0, 38), cols[1]); L(surfHa(o.surf), cols[2]); L(vol(o.vol), cols[3]); L(fmt(o.volHa, 0), cols[4]); L(fmt(o.part * 100, 1) + ' %', cols[5]); y -= 16;
+  }
+  T2.drawLine({ start: { x: 40, y: y + 10 }, end: { x: 555, y: y + 10 }, thickness: 0.8, color: rgb(0.6, 0.6, 0.6) }); y -= 4;
+  L('Total', 53, 10, gras); L(surfHa(r.surf), cols[2], 10, gras); L(vol(r.vol), cols[3], 10, gras); L(r.surf ? fmt(r.vol / r.surf * 10000, 0) : '', cols[4], 10, gras); y -= 22;
+  alertesLot(r).replace(/<[^>]+>/g, '\n').split('\n').map(s => s.replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim()).filter(Boolean).forEach(s => { if (y > 40) { L(s, 40, 9); y -= 13; } });
+  L('Fieldrop ' + VERSION, 40, 7.5);
+  out.setTitle('Lots parcelle ' + (p.parcelle || '')); out.setProducer('Fieldrop ' + VERSION);
+  await telecharger(LOT.nomFichier(p, 'pdf'), new Blob([await out.save()], { type: 'application/pdf' }));
+}
+
+/* ---------- Actions ---------- */
+async function lotClic(a, b) {
+  if (a === 'nouveau') return nouveauLotDialogue();
+  if (a === 'ouvrir') return ouvrirLot(b.dataset.id);
+  const p = S.lot; if (!p) return;
+  if (a === 'ecran') allerLot(b.dataset.v);
+  else if (a === 'menuPlan') menuPlanLot();
+  else if (a === 'menuContour') menuContourLot();
+  else if (a === 'outil') { LC.outil = LC.outil === b.dataset.v && b.dataset.v !== 'vue' ? 'vue' : b.dataset.v; LC.pts2 = []; LC.trace = null; if (LC.outil === 'ici') { LC.gps = true; GPS.start(); } if (!['crayon', 'poly'].includes(LC.outil)) LC.but = null; majOutilsLot(); }
+  else if (a === 'gps') { LC.gps = !LC.gps; if (LC.gps) GPS.start(); else GPS.stop(); b.classList.toggle('on', LC.gps); lcDessiner(); }
+  else if (a === 'recentrer') lcAjuster();
+  else if (a === 'finPoly') { if (LC.trace && LC.trace.length >= 3) { const t = LC.trace; LC.trace = null; finirForme(t, false); } else toast('Touche au moins 3 sommets.'); }
+  else if (a === 'effacerForme') { LC.forme = null; LC.mesure = null; LC.trace = null; ecranMesureMaj(); lcDessiner(); }
+  else if (a === 'garder') {
+    if (!LC.forme) return; const t = b.dataset.v, n = p.zones.filter(z => z.type === 'lot').length;
+    p.zones.push({ id: uid('z'), type: t, nom: '', pers: '', col: t === 'exclu' ? '#777777' : LOT.PALETTE[((p.dec.coupes || []).length + 1 + n) % LOT.PALETTE.length], note: '', poly: LC.forme, src: p.plan ? 'plan' : 'monde', m: Date.now() });
+    LC.forme = null; LC.mesure = null; sauver('lots', p); lotCalc(true); panelLot(); toast(t === 'exclu' ? 'Zone exclue : son bois n\'est compté dans aucun lot.' : 'Lot ajouté. Les bandes ont été recalculées sans lui.');
+  }
+  else if (a === 'supprZone') { const z = p.zones.find(x => x.id === b.dataset.id); if (!z) return; p.zones = p.zones.filter(x => x !== z); (p.zonesSupprimees ||= []).push(z.id); sauver('lots', p); lotCalc(true); panelLot(); }
+  else if (a === 'dmode') { p.dec.mode = b.dataset.v; LOT.couper(p, LC.ctx); sauver('lots', p); lotCalc(false); panelLot(); }
+  else if (a === 'nlots') { p.dec.n = Math.max(1, Math.min(200, p.dec.n + Number(b.dataset.v))); LOT.couper(p, LC.ctx); sauver('lots', p); lotCalc(false); panelLot(); }
+  else if (a === 'larg') { const v = Number(b.dataset.v), l = p.dec.larg; p.dec.larg = Math.max(2, l + (l + v <= 5 || (v < 0 && l <= 10) ? Math.sign(v) : v)); LOT.couper(p, LC.ctx); sauver('lots', p); lotCalc(false); panelLot(); }
+  else if (a === 'angle') { p.dec.angle = (((p.dec.angle ?? 0) + Number(b.dataset.v)) % 180 + 180) % 180; LOT.couper(p, LC.ctx); sauver('lots', p); lotCalc(false); lcDessiner(); majDecoupeInfos(); }
+  else if (a === 'inverse') { p.dec.inverse = !p.dec.inverse; sauver('lots', p); lotCalc(false); lcDessiner(); majDecoupeInfos(); toast('Lot 1 à l\'autre bout. Les attributaires suivent les numéros.'); }
+  else if (a === 'lot') { const o = LC.res?.lots[+b.dataset.k]; if (o) editerLot(o); }
+  else if (a === 'lotI') { const o = LC.res?.lots[+b.dataset.i]; if (o) editerLot(o); }
+  else if (a === 'vmode') { p.vol.mode = b.dataset.v; if (p.vol.mode !== 'inv' && p.dec.mode === 'volume') p.dec.mode = 'surface'; if (p.vol.mode === 'inv' && p.dec.mode === 'surface') p.dec.mode = 'volume'; sauver('lots', p); lotCalc(true); panelLot(); }
+  else if (a === 'sansGps') { p.vol.sansGps = b.dataset.v; sauver('lots', p); lotCalc(true); panelLot(); }
+  else if (a === 'pvalider') { document.activeElement?.blur?.(); await viderSauvegardes(); lotCalc(true); const nv = S.lotParamDepuis === 'nouveau'; allerLot(nv ? 'plan' : 'menu'); toast(nv ? 'Ajoute maintenant le plan ou le contour de la parcelle.' : 'Paramètres enregistrés'); }
+  else if (a === 'supprimer') {
+    if (!await confirmer('Supprimer cette répartition ?', 'Le découpage, les attributaires et le plan de ce projet seront effacés de cet appareil. L\'inventaire n\'est pas touché.', 'Supprimer')) return;
+    if (p.plan?.fichierId) DB.del('fichiers', p.plan.fichierId).catch(() => {});
+    await supprimer('lots', p.id); S.lots = S.lots.filter(x => x.id !== p.id); S.lot = null; go('lotsListe');
+  }
+  else if (a === 'exp') exportLot(b.dataset.v);
+}
+function lotInput(t) {
+  const p = S.lot; if (!p) return; const k = t.dataset.lchamp;
+  if (k === 'vol.total' || k === 'vol.ha') { const v = t.value === '' ? null : Number(t.value.replace(',', '.')); p.vol[k.slice(4)] = isFinite(v) ? v : null; sauver('lots', p); lotCalc(false); return; }
+  p[k] = t.value; sauver('lots', p); if (k === 'parcelle' || k === 'foret') barre(titreLot(p), ECRANS_LOT[S.lotEcran] || p.foret, true);
+}
+async function lotChange(t) {
+  const p = S.lot; if (!p) return; const k = t.dataset.lchg;
+  if (k === 'voirDens') { LC.voirDens = t.checked; panelLot(); return; }
+  if (k === 'voirTiges') { LC.voirTiges = t.checked; lcDessiner(); return; }
+  if (k === 'invId') { p.vol.invId = t.value; const inv = invDuLot(p); if (inv) p.vol.filtre = inv.tiges.some(x => x.s === 'C') ? 'C' : 'tous'; sauver('lots', p); lotCalc(true); panelLot(); return; }
+  if (k === 'filtre') { p.vol.filtre = t.value; sauver('lots', p); lotCalc(true); return; }
+  if (k === 'verrou') { p.plan.verrou = t.checked; sauver('lots', p); majHintLot(); return; }
+  if (k === 'page') { lcSnap(); p.plan.page = +t.value; await chargerPlanLot(p); LC.snap = null; sauver('lots', p); lcAjuster(); return; }
+  if (k === 'echelle') {
+    const den = Number(t.value); p.plan.den = den > 0 ? den : null;
+    if (p.plan.den && p.T) { lcSnap(); const b = boiteMondeLot(p), c = b ? CP.appliquer(p.T, [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]) : [p.T.tx, p.T.ty], ds = CP.pxParMetre(den, 1) / p.T.s; p.T.s *= ds; p.T.tx = c[0] + ds * (p.T.tx - c[0]); p.T.ty = c[1] + ds * (p.T.ty - c[1]); lcReproj(); LC.snap = null; }
+    sauver('lots', p); lotCalc(false); panelLot();
+  }
+}
+
 /* ================= COMPTE ET SYNCHRO ================= */
 const CFG = self.CP_CONFIG || {};
 const Sync = (() => {
   let B = null, user = null, enCours = false, encore = false, timer = null, jetonFrais = false, reessai = false;
-  const etat = { texte: '', erreur: '', derniere: null, erreurInv: '' };
+  const etat = { texte: '', erreur: '', derniere: null, erreurInv: '', erreurLots: '' };
   const okDomaine = u => !CFG.domaine || (u?.email || '').toLowerCase().endsWith('@' + CFG.domaine);
   const pret = () => B && user && user.emailVerified && okDomaine(user);
   const CHUNK = 700000;
@@ -1570,8 +2310,12 @@ const Sync = (() => {
       // Inventaires : synchro à part, pour qu'un refus (règles Firestore sans la collection « inventaires ») ne bloque pas les fiches et les cloisos
       try { recus += await syncInventaires(); etat.erreurInv = ''; }
       catch (e) { etat.erreurInv = /permission|PERMISSION|insufficient/.test((e.code || '') + ' ' + (e.message || '')) ? 'Inventaires non synchronisés : le serveur refuse la collection « inventaires » (règles Firestore à compléter).' : 'Inventaires non synchronisés : ' + (e.message || e); }
+      // Lots : collection indépendante, même principe (un refus ne bloque rien d'autre)
+      let lotOuvertRecu = false;
+      try { const r = await syncLots(); recus += r.recus; lotOuvertRecu = r.ouvert; etat.erreurLots = ''; }
+      catch (e) { etat.erreurLots = /permission|PERMISSION|insufficient/.test((e.code || '') + ' ' + (e.message || '')) ? 'Lots non synchronisés : le serveur refuse la collection « lots » (règles Firestore à compléter, voir firestore.rules).' : 'Lots non synchronisés : ' + (e.message || e); }
       etat.derniere = new Date(); etat.texte = '';
-      if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos', 'inventaires'].includes(S.vue)) go(S.vue); else { if (S.vue === 'inventaire') panelInv(); toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); } }
+      if (recus) { await charger(); if (['accueil', 'fiches', 'cloisos', 'inventaires', 'lotsListe'].includes(S.vue)) go(S.vue); else { if (S.vue === 'inventaire') panelInv(); if (S.vue === 'lot' && lotOuvertRecu) { if (!S.lot) go('lotsListe'); else { lotCalc(false); if (LC.cv) lcDessiner(); else panelLot(); } } toast(recus + ' élément(s) reçu(s) d\'un autre appareil'); } }
     } catch (e) {
       const refus = /permission|PERMISSION|insufficient/.test((e.code || '') + ' ' + (e.message || ''));
       if (refus && !reessai) { reessai = true; jetonFrais = false; encore = true; etat.texte = 'Renouvellement de la connexion…'; return; }
@@ -1612,19 +2356,49 @@ const Sync = (() => {
     if (trop.length) throw new Error('inventaire trop gros pour la synchro (' + trop.join(', ') + ') : exporte-le ou scinde-le');
     return recus;
   }
+  async function syncLots() {
+    const mid = 'synclots_' + user.uid, st = 'lots';
+    const meta = (await DB.get('meta', mid)) || { id: mid, push: 0, pull: 0 };
+    const debut = Date.now(); let recus = 0, maxVu = meta.pull, ouvert = false; const recusIci = {};
+    for (const d of await B.lireDepuis(st, Math.max(0, meta.pull - 600000))) {
+      maxVu = Math.max(maxVu, d.modifie || 0);
+      const enCours = S.lot && S.lot.id === d.id ? nettoyer(S.lot) : null; // le projet à l'écran peut avoir une modification pas encore écrite
+      const loc = enCours || await DB.get(st, d.id);
+      if (loc && (loc.modifie || 0) === (d.modifie || 0)) continue;
+      let rec = d.supprime ? { id: d.id, supprime: true, modifie: d.modifie } : LOT.assainirProjet({ ...lireJSON(d.json), id: d.id, modifie: d.modifie });
+      if (!rec) continue;
+      if (loc && !loc.supprime && !rec.supprime && (loc.modifie || 0) > meta.push) {
+        // modifié ici ET ailleurs depuis la dernière synchro : attributaires et zones fusionnés, rien de perdu
+        const r = LOT.fusionnerProjets(loc, rec);
+        if (!r.changements && (loc.modifie || 0) >= (rec.modifie || 0)) continue;
+        rec = r.projet; rec.modifie = Math.max(Date.now(), rec.modifie);
+      } else if (loc && (loc.modifie || 0) > (d.modifie || 0)) continue;
+      else recusIci[d.id] = d.modifie;
+      await DB.put(st, nettoyer(rec)); recus++;
+      if (enCours) { ouvert = true; if (rec.supprime) S.lot = null; else { Object.keys(S.lot).forEach(k => delete S.lot[k]); Object.assign(S.lot, rec); } }
+    }
+    for (const x of (await DB.all(st)) || []) {
+      if ((x.modifie || 0) <= meta.push || recusIci[x.id] === x.modifie) continue;
+      const json = x.supprime ? '' : JSON.stringify(nettoyer(x));
+      if (json.length > 1000000) throw new Error('répartition trop grosse pour la synchro (' + (x.parcelle || x.id) + ')');
+      await B.ecrire(st, x.id, { json, modifie: x.modifie || debut, supprime: !!x.supprime });
+    }
+    meta.push = debut; meta.pull = maxVu; await DB.put('meta', meta);
+    return { recus, ouvert };
+  }
   const msgErr = e => ({ 'auth/invalid-credential': 'Adresse ou mot de passe incorrect.', 'auth/wrong-password': 'Adresse ou mot de passe incorrect.', 'auth/user-not-found': 'Aucun compte avec cette adresse.',
     'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse : connecte-toi.', 'auth/weak-password': 'Mot de passe trop court (6 caractères minimum).', 'auth/invalid-email': 'Adresse e-mail invalide.',
     'auth/network-request-failed': 'Pas de réseau.', 'auth/too-many-requests': 'Trop d\'essais, réessaie dans quelques minutes.' }[e?.code] || ('Erreur : ' + (e?.message || e)));
   function carteHTML() {
     if (!B) return `<p class="small muted" style="margin:0">${CFG.firebase || self.CPFirebaseMock ? esc(etat.erreur || 'Chargement…') : 'Synchro pas encore configurée sur cette version.'}</p>`;
-    if (!user) return `<p class="small muted" style="margin-top:0">Connecte-toi avec ton adresse ${CFG.domaine ? '@' + esc(CFG.domaine) : ''} pour retrouver tes fiches, tes cloisos et tes inventaires sur tous tes appareils.</p>
+    if (!user) return `<p class="small muted" style="margin-top:0">Connecte-toi avec ton adresse ${CFG.domaine ? '@' + esc(CFG.domaine) : ''} pour retrouver tes fiches, tes cloisos, tes inventaires et tes lots sur tous tes appareils.</p>
       <div class="fields" style="grid-template-columns:minmax(0,1fr)"><label class="f">Adresse e-mail<input type="text" id="cEmail" inputmode="email" autocomplete="username" placeholder="prenom.nom@${esc(CFG.domaine || 'exemple.fr')}"></label>
       <label class="f">Mot de passe<input type="password" id="cMdp" autocomplete="current-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px;width:100%"></label></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="cConnexion">Se connecter</button><button class="btn" data-act="cCreer">Créer mon compte</button><button class="btn" data-act="cOubli" style="border:0">Mot de passe oublié</button></div>`;
     if (!user.emailVerified) return `<p style="margin-top:0">Un mail de confirmation a été envoyé à <b>${esc(user.email)}</b>. Ouvre le lien qu'il contient (regarde aussi dans les indésirables). Si la page dit que le lien est expiré ou déjà utilisé, c'est souvent que la messagerie l'a déjà ouvert pour toi : touche simplement « J'ai confirmé ». Si tu renvoies un mail, seul le dernier reçu marche.</p>
       <div class="row"><button class="btn pri" data-act="cVerifie">J'ai confirmé</button><button class="btn" data-act="cRenvoyer">Renvoyer le mail</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
     if (!okDomaine(user)) return `<p style="margin-top:0">Connecté avec <b>${esc(user.email)}</b>, mais seules les adresses @${esc(CFG.domaine)} peuvent synchroniser.</p><div class="row"><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
-    return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span>${etat.erreurInv && !etat.erreur ? `<br><span class="small" style="color:var(--danger)">${esc(etat.erreurInv)}</span>` : ''}</p>
+    return `<p style="margin-top:0">Connecté : <b>${esc(user.email)}</b><br><span class="small ${etat.erreur ? '' : 'muted'}" style="${etat.erreur ? 'color:var(--danger)' : ''}">${esc(etat.erreur || etat.texte || (etat.derniere ? 'Dernière synchro à ' + etat.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Synchro automatique dès qu\'il y a du réseau'))}</span>${etat.erreurInv && !etat.erreur ? `<br><span class="small" style="color:var(--danger)">${esc(etat.erreurInv)}</span>` : ''}${etat.erreurLots && !etat.erreur ? `<br><span class="small" style="color:var(--danger)">${esc(etat.erreurLots)}</span>` : ''}</p>
       <div class="row"><button class="btn pri" data-act="cSync">Synchroniser maintenant</button><button class="btn" data-act="cDeco">Se déconnecter</button></div>`;
   }
   function majCompte() { const el = $('#compte'); if (el) el.innerHTML = carteHTML(); }
@@ -1656,25 +2430,25 @@ async function copieDeSecours() {
     if (!DB.persistant) return;
     const mv = await DB.get('meta', 'version');
     if (mv && mv.v === VERSION) return;
-    const [fiches, cloisos, inventaires] = await Promise.all(['fiches', 'cloisos', 'inventaires'].map(st => DB.all(st)));
-    if ((fiches || []).length || (cloisos || []).length || (inventaires || []).length) {
+    const [fiches, cloisos, inventaires, lots] = await Promise.all(['fiches', 'cloisos', 'inventaires', 'lots'].map(st => DB.all(st)));
+    if ((fiches || []).length || (cloisos || []).length || (inventaires || []).length || (lots || []).length) {
       const prec = await DB.get('meta', 'secours');
       if (prec) await DB.put('meta', { ...prec, id: 'secours_prec' });
-      await DB.put('meta', { id: 'secours', avant: mv?.v || '', vers: VERSION, date: Date.now(), fiches: fiches || [], cloisos: cloisos || [], inventaires: inventaires || [] });
+      await DB.put('meta', { id: 'secours', avant: mv?.v || '', vers: VERSION, date: Date.now(), fiches: fiches || [], cloisos: cloisos || [], inventaires: inventaires || [], lots: lots || [] });
     }
     await DB.put('meta', { id: 'version', v: VERSION });
   } catch (e) {}
 }
 async function exportSecours() {
   const c = await DB.get('meta', 'secours'); if (!c) return toast('Aucune copie de secours sur cet appareil.');
-  const data = { app: 'centre-pro', version: c.avant || 'copie', date: new Date(c.date).toISOString(), copieDeSecours: true, fiches: c.fiches, inventaires: c.inventaires, cloisos: c.cloisos, fichiers: [] };
+  const data = { app: 'centre-pro', version: c.avant || 'copie', date: new Date(c.date).toISOString(), copieDeSecours: true, fiches: c.fiches, inventaires: c.inventaires, cloisos: c.cloisos, lots: c.lots || [], fichiers: [] };
   await telecharger(`Fieldrop_copie_secours_${new Date(c.date).toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 }
 async function exportTout() {
   const fichiers = [];
-  for (const p of S.cloisos) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
+  for (const p of [...S.cloisos, ...S.lots]) if (p.plan?.fichierId) { const r = await DB.get('fichiers', p.plan.fichierId); if (r) fichiers.push({ id: r.id, nom: r.nom, type: r.blob.type, b64: await blobToB64(r.blob) }); }
   // app: 'centre-pro' gardé volontairement (ancien nom) : compatibilité avec les sauvegardes existantes et les collègues pas encore à jour
-  const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, inventaires: S.inventaires, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), fichiers };
+  const data = { app: 'centre-pro', version: VERSION, date: new Date().toISOString(), fiches: S.fiches, inventaires: S.inventaires, cloisos: S.cloisos.map(p => JSON.parse(JSON.stringify(p, (k, v) => k === 'analyse' ? undefined : v))), lots: S.lots, fichiers };
   await telecharger(`Fieldrop_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
 }
 async function importTout() {
@@ -1682,8 +2456,8 @@ async function importTout() {
   try {
     const d = lireJSON(await f.text()); if (!d || d.app !== 'centre-pro') throw new Error('ce fichier ne vient pas de Fieldrop (ni de Centre Pro)');
     const liste = (v, fn) => (Array.isArray(v) ? v : []).map(x => fn(x)).filter(x => x && !x.supprime);
-    d.fiches = liste(d.fiches, CP.assainirFiche); d.cloisos = liste(d.cloisos, CP.assainirCloiso); d.inventaires = liste(d.inventaires, INV.assainirInventaire);
-    let nf = 0, nc = 0, ni = 0;
+    d.fiches = liste(d.fiches, CP.assainirFiche); d.cloisos = liste(d.cloisos, CP.assainirCloiso); d.inventaires = liste(d.inventaires, INV.assainirInventaire); d.lots = liste(d.lots, LOT.assainirProjet);
+    let nf = 0, nc = 0, ni = 0, nl = 0;
     for (const r of Array.isArray(d.fichiers) ? d.fichiers : []) {
       if (!r || typeof r.id !== 'string' || !r.id || typeof r.b64 !== 'string') continue;
       const type = typeof r.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(r.type) ? r.type : '';
@@ -1692,16 +2466,18 @@ async function importTout() {
     for (const x of d.fiches) { const cur = S.fiches.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('fiches', x); nf++; } }
     for (const x of d.cloisos) { const cur = S.cloisos.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('cloisos', x); nc++; } }
     for (const x of d.inventaires) { const cur = S.inventaires.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('inventaires', x); ni++; } }
-    await charger(); vueAccueil(); toast(`Importé : ${nf} fiche(s), ${nc} projet(s) cloisos, ${ni} inventaire(s) (le plus récent est gardé).`);
+    for (const x of d.lots) { const cur = S.lots.find(y => y.id === x.id); if (!cur || (x.modifie || 0) > (cur.modifie || 0)) { await DB.put('lots', x); nl++; } }
+    await charger(); vueAccueil(); toast(`Importé : ${nf} fiche(s), ${nc} projet(s) cloisos, ${ni} inventaire(s), ${nl} répartition(s) de lots (le plus récent est gardé).`);
   } catch (e) { toast('Import impossible : ' + e.message); }
 }
 
 /* ================= NAVIGATION ET ÉVÉNEMENTS ================= */
-function go(v) { stopInv(); S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAccueil, fiches: vueFiches, cloisos: vueCloisos, inventaires: vueInventaires })[v](); }
+function go(v) { stopInv(); LC.gps = false; LC.ro?.disconnect(); LC.cv = null; S.vue = v; window.scrollTo(0, 0); ({ accueil: vueAccueil, fiches: vueFiches, cloisos: vueCloisos, inventaires: vueInventaires, lotsListe: vueLots })[v](); }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a.startsWith('i:')) return invClic(a.slice(2), b);
-  if (a === 'retour') { if (S.vue === 'inventaire') { if (!retourInv()) { S.inv = null; go('inventaires'); } } else if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
+  if (a.startsWith('l:')) return lotClic(a.slice(2), b);
+  if (a === 'retour') { if (S.vue === 'lot') { if (!retourLot()) { S.lot = null; go('lotsListe'); } } else if (S.vue === 'inventaire') { if (!retourInv()) { S.inv = null; go('inventaires'); } } else if (S.vue === 'fiche') { S.fiche = null; go('fiches'); } else if (S.vue === 'projet') { S.projet = null; cv = null; roStage?.disconnect(); go('cloisos'); } else go('accueil'); }
   else if (a === 'go') go(b.dataset.v);
   else if (a === 'nouvelleFiche') { const f = CP.nouvelleFiche(); f.placettes[0].auteur = S.profil; const last = S.fiches.slice().sort((x, y) => y.modifie - x.modifie)[0]; if (last) f.foret = last.foret; S.fiches.push(f); await DB.put('fiches', f); S.fiche = f; S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; vueFiche(); document.querySelector('[data-champ="parcelle"]')?.focus(); }
   else if (a === 'ouvrirFiche') { S.fiche = S.fiches.find(f => f.id === b.dataset.id); S.onglet = 'placettes'; S.pIdx = 0; S.vue = 'fiche'; window.scrollTo(0, 0); vueFiche(); }
@@ -1739,6 +2515,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const t = e.target, a = t.dataset.act, p = S.projet;
   if (t.dataset.ichg) return invChange(t);
+  if (t.dataset.lchg) return lotChange(t);
   if (a === 'parallele') { p.parallele = t.checked; sauver('cloisos', p); majStatsProjet(); dessiner(); }
   if (a === 'numeros') { p.numeros = t.checked; sauver('cloisos', p); dessiner(); }
   if (a === 'brut') { p.brut = t.checked; sauver('cloisos', p); dessiner(); }
@@ -1756,6 +2533,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if ((t.dataset.ichamp || t.dataset.ipe || t.dataset.bin) && S.vue === 'inventaire') return invInput(t);
+  if (t.dataset.lchamp && S.vue === 'lot') return lotInput(t);
   if (t.dataset.champ && S.fiche) {
     const k = t.dataset.champ; S.fiche[k] = k === 'surface' ? (t.value === '' ? null : Number(t.value)) : t.value; sauver('fiches', S.fiche);
     if (k === 'parcelle' || k === 'foret') barre('Parcelle ' + (S.fiche.parcelle || '?'), S.fiche.foret, true, `<button data-act="menuFiche" aria-label="Actions">&#8942;</button>`);
@@ -1771,10 +2549,12 @@ async function charger() {
   S.inventaires = ((await DB.all('inventaires')) || []).filter(x => !x.supprime);
   for (const i of S.inventaires) if (INV.migrerInventaire(i)) await DB.put('inventaires', nettoyer(i));
   if (S.inv) { const k = S.inventaires.findIndex(i => i.id === S.inv.id); if (k >= 0) S.inventaires[k] = S.inv; } // l'inventaire ouvert reste le même objet
+  S.lots = ((await DB.all('lots')) || []).filter(x => !x.supprime); S.lots.forEach(LOT.migrerProjet); // champs manquants complétés en mémoire seulement
+  if (S.lot) { const k = S.lots.findIndex(x => x.id === S.lot.id); if (k >= 0) S.lots[k] = S.lot; } // le projet ouvert reste le même objet (modification peut-être pas encore écrite)
 }
 (async () => {
   await DB.open(); await copieDeSecours(); await charger(); vueAccueil(); Sync.init();
-  window.CPdebug = { S, V, CP, INV, ED, GPS, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
+  window.CPdebug = { S, V, CP, INV, LOT, LC, ED, GPS, lotCalc, panelLot, lcAjuster, edToucher, rafraichir: () => { vueProjet(); ajusterVue(); } };
   try {
     if ('serviceWorker' in navigator && window.top === window.self && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); }).catch(() => {});
