@@ -235,6 +235,20 @@ td.z{color:var(--mute)}
 .esschips button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .esschips button.on{background:var(--forestbg);border-color:var(--forestbg);color:#fff}
 .pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+/* Lots et affouage */
+.lstage{height:min(60vh,640px);min-height:320px}
+.lgps,.lrec{position:absolute;right:8px;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.lgps{bottom:60px}.lrec{bottom:8px}
+.lgps.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.lchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.lchips button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-size:14px;font-variant-numeric:tabular-nums}
+.lchips i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.lotrow .sw{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.lotrow .k{text-align:right}
+.couls{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.couls button{aspect-ratio:1;border-radius:10px;border:3px solid transparent;min-height:34px}
+.couls button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+.item:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -242,11 +256,12 @@ td.z{color:var(--mute)}
 <main id="app"><p class="muted">Chargement…</p></main>
 <div id="layer"></div>
 
-<script src="lib/jszip.js?v=1.6.3"></script>
-<script src="modele.js?v=1.6.3"></script>
-<script src="core.js?v=1.6.3"></script>
-<script src="inventaire.js?v=1.6.3"></script>
-<script src="config.js?v=1.6.3"></script>
-<script src="app.js?v=1.6.3"></script>
+<script src="lib/jszip.js?v=1.7.0"></script>
+<script src="modele.js?v=1.7.0"></script>
+<script src="core.js?v=1.7.0"></script>
+<script src="inventaire.js?v=1.7.0"></script>
+<script src="lots.js?v=1.7.0"></script>
+<script src="config.js?v=1.7.0"></script>
+<script src="app.js?v=1.7.0"></script>
 </body>
 </html>
